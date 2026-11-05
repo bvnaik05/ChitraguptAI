@@ -1,0 +1,28 @@
+# Keep all Markdown and local project notes out of Git.
+*.[mM][dD]
+*.[mM][aA][rR][kK][dD][oO][wW][nN]
+
+# Keep credentials and local settings out of Git.
+.env
+.env.*
+.envrc
+.netrc
+.npmrc
+.pypirc
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets/
+
+# Keep private documents and local runtime artifacts out of Git.
+/data/private/
+/uploads/
+/artifacts/
+*.log
+.venv/
+__pycache__/
+.pytest_cache/
+node_modules/
+.next/
