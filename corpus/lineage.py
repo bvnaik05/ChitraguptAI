@@ -1,0 +1,85 @@
+from neo4j.exceptions import DriverError, Neo4jError
+
+from corpus.lineage_catalog import PROVISIONS, SOURCES, source_path
+from corpus.lineage_graph import connect_graph, graph_path
+
+
+def clause_history(connection, provision_id, academic_year=None):
+    # Read revision and source coverage in the same PostgreSQL snapshot.
+    with connection.transaction():
+        connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        sources = reviewed_sources(connection, academic_year)
+        rows = connection.execute(
+            """SELECT * FROM lineage_revision
+               WHERE provision_id = %s AND (%s::integer IS NULL OR first_year <= %s)
+               ORDER BY first_year DESC""",
+            (provision_id, academic_year, academic_year),
+        ).fetchall()
+
+    revisions = [
+        {**row, "source": sources[row["edition_id"]]}
+        for row in rows if row["edition_id"] in sources
+    ]
+    missing = [edition for edition in expected_editions(academic_year) if edition not in sources]
+    gaps = [f"Reviewed source unavailable: {edition}." for edition in missing]
+    chain = []
+    if revisions:
+        try:
+            with connect_graph() as driver:
+                chain = graph_path(driver, provision_id, revisions[0]["id"])
+        except (KeyError, OSError, DriverError, Neo4jError):
+            gaps.append("The lineage graph is unavailable.")
+        else:
+            ids = [row["id"] for row in revisions]
+            predecessors = [row["predecessor_id"] for row in revisions]
+            if chain != ids or predecessors != [*ids[1:], None]:
+                gaps.append("The verified amendment path is incomplete. Rebuild the graph from the catalog.")
+    else:
+        gaps.append("No reviewed provision revision is available for this request.")
+
+    applicable = None
+    if academic_year is not None and revisions:
+        candidate = revisions[0]
+        if candidate["end_year"] is not None and academic_year >= candidate["end_year"]:
+            gaps.append(f"No reviewed wording covers the academic year beginning {academic_year}.")
+        elif not gaps:
+            applicable = candidate
+
+    return {
+        "status": "evidence_gap" if gaps else "supported",
+        "provision_id": provision_id,
+        "provision": PROVISIONS[provision_id],
+        "academic_year": academic_year,
+        "applicable": applicable,
+        "revisions": revisions,
+        "amendments": [
+            {"type": "AMENDS", "from": row["id"], "to": prior, "evidence_id": row["evidence"]["id"]}
+            for row in revisions for newer, prior in zip(chain, chain[1:])
+            if row["id"] == newer and row["predecessor_id"] == prior
+        ],
+        "reviewed_sources": list(sources.values()),
+        "gaps": gaps,
+    }
+
+
+def reviewed_sources(connection, academic_year=None):
+    expected = expected_editions(academic_year)
+    rows = connection.execute(
+        """SELECT s.*, e.notification_date, a.source_url
+           FROM lineage_source s JOIN edition e ON e.id = s.edition_id
+           JOIN source_artifact a ON a.edition_id = s.edition_id AND a.sha256 = s.sha256
+           WHERE s.edition_id = ANY(%s) ORDER BY e.notification_date""",
+        (expected,),
+    ).fetchall()
+    return {
+        row["edition_id"]: {**row, "snapshot_url": f"/lineage/sources/{row['edition_id']}/{row['sha256']}"}
+        for row in rows
+        if row["sha256"] == SOURCES[row["edition_id"]]["sha256"] and source_path(row["edition_id"]).is_file()
+    }
+
+
+def expected_editions(academic_year):
+    return [
+        edition for edition, item in SOURCES.items()
+        if academic_year is None or item["first_year"] <= academic_year
+    ]
