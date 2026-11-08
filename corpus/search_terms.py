@@ -5,7 +5,7 @@ from unicodedata import normalize
 POLICY_GLOSSARY = (
     (r"शिकायत|परिवाद", "grievance redress mechanism"),
     (r"विशेष\s+(?:शैक्षिक\s+)?आवश्यकत", "learners with special needs"),
-    (r"पहु[ँं]?च|सुगम्यता|अभिगम्यता", "accessibility standards"),
+    (r"(?:डिजिटल|वेब)\s+पहु[ँं]?च|सुगम्यता|अभिगम्यता", "accessibility standards"),
     (r"(?:शैक्षणिक|शैक्षिक|अकादमिक)\s+(?:लेखा[ -]?परीक्षा|ऑडिट)", "academic audit"),
     (r"शिक्षार्थी सहायता|अधिगम सहायता", "learner support services"),
     (r"स्व[ -]?अध्ययन|स्वाध्याय", "self-learning"),

@@ -49,6 +49,8 @@ class PassageTest(unittest.TestCase):
         self.assertEqual(policy_terms(question), ["academic audit", "third party academic audit"])
         self.assertTrue(expand_query(question).startswith(question))
         self.assertEqual(expand_query("academic audit"), "academic audit")
+        self.assertEqual(policy_terms("प्रवेश कार्यालय कैसे पहुंचें?"), [])
+        self.assertEqual(policy_terms("डिजिटल पहुँच के मानक"), ["accessibility standards"])
 
     @patch("corpus.search_index.opensearch", return_value={"timed_out": False, "hits": {"hits": []}})
     def test_keyword_search_boosts_recognized_policy_phrases(self, request):
