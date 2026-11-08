@@ -7,7 +7,10 @@ from typing import Annotated, Literal
 import pypdfium2 as pdfium
 from fastapi import FastAPI, HTTPException, Path, Query
 from fastapi.responses import Response
+from pydantic import BaseModel, ConfigDict, Field
 
+
+from corpus.answer import Answer, answer_question
 from corpus.catalog import artifact_directory, connect
 from corpus.extract import MAX_PAGES
 from corpus.import_source import EDITION_ID
@@ -20,6 +23,18 @@ app = FastAPI(title="ChitraguptAI intake")
 Checksum = Annotated[str, Path(pattern=r"^[0-9a-f]{64}$")]
 pdf_lock = Lock()
 SearchQuery = Annotated[str, Query(min_length=1, max_length=240, pattern=r"\S")]
+
+
+class Question(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question: str = Field(min_length=1, max_length=240, pattern=r"\S")
+    edition_id: str = Field(default=EDITION_ID, min_length=1, max_length=100)
+
+
+@app.post("/answer")
+def answer(request: Question) -> Answer:
+    return answer_question(request.question, request.edition_id)
 
 
 @app.get("/search/identifier")

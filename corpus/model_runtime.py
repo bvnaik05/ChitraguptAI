@@ -8,6 +8,8 @@ EMBEDDING_MODEL = "qwen3-embedding-0.6b-q8@370f27d7550e0def9b39c1f16d3fbaa13aa67
 EMBEDDING_PORT = 8081
 RERANKER_MODEL = "qwen3-reranker-0.6b-q8@a02f48bb4f057028298c21fa033da2b30d7742d5"
 RERANKER_PORT = 8082
+GENERATOR_MODEL = "qwen3-0.6b-q8@23749fefcc72300e3a2ad315e1317431b06b590a"
+GENERATOR_PORT = 8083
 
 MODELS = {
     "embedding": (
@@ -21,6 +23,12 @@ MODELS = {
         RERANKER_PORT,
         "22c9979ce4fbcdc5acdc310c6641c32797eff1aa980b8f7a2db8a8ea23429a48",
         ["--embedding", "--reranking", "--pooling", "rank"],
+    ),
+    "generator": (
+        GENERATOR_MODEL,
+        GENERATOR_PORT,
+        "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+        ["--no-warmup", "--reasoning", "off"],
     ),
 }
 
