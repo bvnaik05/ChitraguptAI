@@ -1,3 +1,5 @@
+import { readApi } from "./intake-api";
+
 type Artifact = {
   edition_id: string;
   issuer: string;
@@ -23,15 +25,6 @@ const labels = {
   partial: "Partial result",
   failed: "Failed",
 };
-
-async function readApi<T>(path: string): Promise<T> {
-  const response = await fetch("http://127.0.0.1:8000" + path, {
-    cache: "no-store",
-    signal: AbortSignal.timeout(20000),
-  });
-  if (!response.ok) throw new Error("Intake API request failed.");
-  return response.json();
-}
 
 export default async function Intake({
   searchParams,
@@ -69,6 +62,7 @@ export default async function Intake({
         <p className="eyebrow">ChitraguptAI / Public policy corpus</p>
         <h1>Intake review</h1>
         <p>{selected.issuer} · {selected.notification_date}</p>
+        <a href="/ask">Ask about the 2020 regulation</a>
       </header>
       <input id="compact" className="density" type="checkbox" />
       <label htmlFor="compact" className="density-label">Compact spacing</label>
