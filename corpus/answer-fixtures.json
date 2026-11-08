@@ -1,0 +1,32 @@
+[
+  {
+    "id": "changed-proviso",
+    "question": "How did the first proviso of regulation 3(A)(i) change between the 2023-2024 academic year and the session beginning July-August 2024?",
+    "expected_status": "supported",
+    "expected_answer": "The 2021 amendment kept the NAAC and NIRF requirements valid through 2023-2024 and called for review from the July 2024 session. The 2024 amendment continued their validity from the session beginning July-August 2024 onward, unless UGC notifies otherwise.",
+    "evidence": [
+      { "edition_id": "ugc-odl-online-2021", "locator": "Section 2, UGC Compendium page 550" },
+      { "edition_id": "ugc-odl-online-2024", "locator": "Section 2(I)", "pdf_page": 2 }
+    ]
+  },
+  {
+    "id": "unaffected-clause",
+    "question": "Did the 2024 third amendment change the minimum NAAC score in regulation 3(A)(i) itself?",
+    "expected_status": "supported",
+    "expected_answer": "No. The principal regulation specifies a minimum NAAC score of 3.01 on a four-point scale as one eligibility route. Section 2(I) of the 2024 amendment replaces the first proviso about when the requirements apply, leaving the score in sub-clause (i) unchanged.",
+    "evidence": [
+      { "edition_id": "ugc-odl-online-2020", "locator": "Regulation 3(A)(i), eligibility threshold", "pdf_page": 59 },
+      { "edition_id": "ugc-odl-online-2024", "locator": "Section 2(I), scope of replacement", "pdf_page": 2 }
+    ]
+  },
+  {
+    "id": "missing-evidence",
+    "question": "For the session beginning July-August 2024, can we confirm that the NAAC and NIRF requirements continued under the first proviso of regulation 3(A)(i)?",
+    "expected_status": "evidence_gap",
+    "expected_answer": "The available 2021 amendment establishes validity through 2023-2024 and calls for a later review. It does not establish what applied from July-August 2024. The 2024 amendment is needed to verify that session.",
+    "withheld_edition_id": "ugc-odl-online-2024",
+    "evidence": [
+      { "edition_id": "ugc-odl-online-2021", "locator": "Section 2, UGC Compendium page 550" }
+    ]
+  }
+]

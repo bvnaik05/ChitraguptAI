@@ -24,16 +24,24 @@
     return element;
   }
 
+  function appendSource(parent, manifest, evidence) {
+    const edition = manifest.editions.find(({ id }) => id === evidence.edition_id);
+    const url = new URL(edition.source_url);
+    if (evidence.pdf_page) url.hash = `page=${evidence.pdf_page}`;
+    const link = append(parent, "a", evidence.locator);
+    link.href = url.href;
+  }
+
   async function refresh() {
     try {
-      const files = await Promise.all(["sources.json", "proviso-timeline.json"].map(async (file) => {
+      const files = await Promise.all(["sources.json", "proviso-timeline.json", "answer-fixtures.json"].map(async (file) => {
         const response = await fetch(file, { cache: "no-store" });
         if (!response.ok) throw new Error(file);
         return response.text();
       }));
       const snapshot = JSON.stringify(files);
       if (snapshot !== previous) {
-        const [manifest, timeline] = files.map((file) => JSON.parse(file));
+        const [manifest, timeline, fixtures] = files.map((file) => JSON.parse(file));
         const content = document.createDocumentFragment();
         append(content, "h2", timeline.provision);
         append(content, "p", timeline.scope);
@@ -47,10 +55,21 @@
           }
           if (entry.academic_applicability) append(card, "p", entry.academic_applicability);
           append(card, "p", entry.summary);
-          const url = new URL(edition.source_url);
-          if (entry.pdf_page) url.hash = `page=${entry.pdf_page}`;
-          const link = append(card, "a", entry.locator);
-          link.href = url.href;
+          appendSource(card, manifest, entry);
+        }
+        append(content, "h2", "Answer and evidence fixtures");
+        for (const fixture of fixtures) {
+          const card = append(content, "article", "");
+          append(card, "h3", fixture.question);
+          append(card, "p", fixture.expected_status === "evidence_gap" ? "Evidence gap" : "Supported answer");
+          append(card, "p", fixture.expected_answer);
+          if (fixture.withheld_edition_id) {
+            append(card, "p", `Withheld edition: ${fixture.withheld_edition_id}`);
+          }
+          const sources = append(card, "ul", "");
+          for (const evidence of fixture.evidence) {
+            appendSource(append(sources, "li", ""), manifest, evidence);
+          }
         }
         main.replaceChildren(content);
         previous = snapshot;
