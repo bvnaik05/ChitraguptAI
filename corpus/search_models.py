@@ -1,0 +1,53 @@
+import os
+from math import isfinite
+
+from corpus.local_service import request_json
+from corpus.model_runtime import EMBEDDING_MODEL, EMBEDDING_PORT
+
+
+EMBEDDING_DIMENSION = 1024
+QUERY_INSTRUCTION = "Instruct: Retrieve passages from Indian higher education policy that answer the question.\nQuery: "
+
+
+def embedding_config():
+    if os.environ.get("CHITRAGUPT_E5_DIR"):
+        from corpus.onnx_search import E5_MODEL
+
+        return E5_MODEL, 384
+    return EMBEDDING_MODEL, EMBEDDING_DIMENSION
+
+
+def embed_for_search(texts, *, query=False):
+    directory = os.environ.get("CHITRAGUPT_E5_DIR")
+    if directory:
+        from corpus.onnx_search import vectors
+
+        prefix = "query: " if query else "passage: "
+        return vectors(directory, [prefix + text for text in texts])
+    if query:
+        return embed([QUERY_INSTRUCTION + text for text in texts])
+    return embed(texts, timeout=240)
+
+
+def embed(texts, timeout=30):
+    response = request_json(EMBEDDING_PORT, "/v1/embeddings", "POST", {
+        "model": EMBEDDING_MODEL,
+        "input": texts,
+    }, timeout=timeout)
+    try:
+        if response["model"] != EMBEDDING_MODEL:
+            raise ValueError("Unexpected embedding model.")
+        items = sorted(response["data"], key=lambda item: item["index"])
+        if [item["index"] for item in items] != list(range(len(texts))):
+            raise ValueError("Expected an embedding for each input.")
+        vectors = [item["embedding"] for item in items]
+        for vector in vectors:
+            if (
+                len(vector) != EMBEDDING_DIMENSION
+                or not all(isfinite(value) for value in vector)
+                or not any(vector)
+            ):
+                raise ValueError("Invalid embedding vector.")
+        return vectors
+    except (KeyError, TypeError, ValueError) as error:
+        raise OSError("The embedding service returned invalid vectors.") from error

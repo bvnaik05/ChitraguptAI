@@ -1,0 +1,41 @@
+import argparse
+import os
+from hashlib import file_digest
+from pathlib import Path
+
+
+EMBEDDING_MODEL = "qwen3-embedding-0.6b-q8@370f27d7550e0def9b39c1f16d3fbaa13aa67728"
+EMBEDDING_PORT = 8081
+
+MODELS = {
+    "embedding": (
+        EMBEDDING_MODEL,
+        EMBEDDING_PORT,
+        "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",
+        ["--embedding", "--pooling", "last"],
+    ),
+}
+
+
+def serve(kind, server, weights):
+    model, port, checksum, options = MODELS[kind]
+    with weights.open("rb") as model_file:
+        if file_digest(model_file, "sha256").hexdigest() != checksum:
+            raise ValueError(f"Weights do not match {model}.")
+    command = [
+        str(server.resolve()), "-m", str(weights.resolve()),
+        "--host", "127.0.0.1", "--port", str(port), "--alias", model, "--no-ui",
+        "--threads", "2", "--threads-batch", "4", "--parallel", "1",
+        "--ctx-size", "4096", "--batch-size", "2048", "--ubatch-size", "2048",
+        *options,
+    ]
+    os.execv(command[0], command)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Serve pinned GGUF weights with local llama.cpp.")
+    parser.add_argument("kind", choices=MODELS)
+    parser.add_argument("server", type=Path)
+    parser.add_argument("weights", type=Path)
+    arguments = parser.parse_args()
+    serve(arguments.kind, arguments.server, arguments.weights)

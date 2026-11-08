@@ -2,7 +2,7 @@ from contextlib import closing
 from hashlib import sha256
 from io import BytesIO
 from threading import Lock
-from typing import Annotated
+from typing import Annotated, Literal
 
 import pypdfium2 as pdfium
 from fastapi import FastAPI, HTTPException, Path, Query
@@ -13,7 +13,7 @@ from corpus.extract import MAX_PAGES
 from corpus.import_source import EDITION_ID
 from corpus.review import notification_evidence
 from corpus.search import lookup_identifier
-from corpus.search_index import keyword_search
+from corpus.search_index import dense_search, keyword_search
 
 
 app = FastAPI(title="ChitraguptAI intake")
@@ -29,9 +29,13 @@ def find_identifier(q: SearchQuery):
 
 
 @app.get("/search")
-def search(q: SearchQuery, limit: Annotated[int, Query(ge=1, le=20)] = 5):
+def search(
+    q: SearchQuery, limit: Annotated[int, Query(ge=1, le=20)] = 5,
+    stage: Literal["bm25", "dense"] = "bm25",
+):
     try:
-        return keyword_search(q, limit)
+        retrieve = dense_search if stage == "dense" else keyword_search
+        return retrieve(q, limit)
     except OSError as error:
         raise HTTPException(503, "Public search is unavailable.") from error
 

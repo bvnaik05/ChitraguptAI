@@ -1,13 +1,16 @@
+import argparse
 import json
 from hashlib import sha256
-from uuid import uuid4
+from itertools import batched
 
 from corpus.catalog import artifact_directory, connect
-from corpus.local_service import request_json
+from corpus.local_service import LocalServiceHTTPError, request_json
 from corpus.search import PUBLIC_CHECKSUM, page_url, public_native_run
+from corpus.search_models import embed_for_search, embedding_config
 
 
 INDEX = "chitragupt-public"
+PUBLIC_FILTER = {"term": {"sha256": PUBLIC_CHECKSUM}}
 MAPPING = {
     "sha256": {"type": "keyword"},
     "page": {"type": "integer"},
@@ -17,25 +20,54 @@ MAPPING = {
 }
 
 
-def keyword_search(query, limit):
-    response = opensearch(f"/{INDEX}/_search?allow_partial_search_results=false", "POST", {
+def keyword_search(query, limit, index=INDEX):
+    return _search(index, limit, {"bool": {
+        "filter": [PUBLIC_FILTER],
+        "must": [{"match": {"text": query}}],
+    }})
+
+
+def dense_search(query, limit, index=None):
+    if index is None:
+        index, _ = dense_snapshot()
+    vector, = embed_for_search([query], query=True)
+    return _search(index, limit, {"script_score": {
+        "query": PUBLIC_FILTER,
+        "script": {
+            "lang": "knn",
+            "source": "knn_score",
+            "params": {"field": "vector", "query_value": vector, "space_type": "cosinesimil"},
+        },
+    }})
+
+
+def dense_snapshot():
+    mappings = opensearch(f"/{INDEX}/_mapping")
+    if len(mappings) == 1:
+        index, mapping = next(iter(mappings.items()))
+        metadata = mapping["mappings"].get("_meta", {})
+        if metadata.get("embedding_model") == embedding_config()[0]:
+            return index, metadata
+    raise OSError("Rebuild the search index with the selected embedding model.")
+
+
+def _search(index, limit, query):
+    response = opensearch(f"/{index}/_search?allow_partial_search_results=false", "POST", {
         "size": limit,
         "sort": ["_score", "page", "start"],
         "timeout": "5s",
-        "query": {"bool": {
-            "filter": [{"term": {"sha256": PUBLIC_CHECKSUM}}],
-            "must": [{"match": {"text": query}}],
-        }},
+        "_source": list(MAPPING),
+        "query": query,
     })
     if response["timed_out"]:
-        raise TimeoutError("Keyword search timed out.")
+        raise TimeoutError("Passage search timed out.")
     return [
         {"id": hit["_id"], **hit["_source"], "page_url": page_url(hit["_source"]["page"])}
         for hit in response["hits"]["hits"]
     ]
 
 
-def rebuild():
+def rebuild(with_vectors=False):
     with connect() as connection:
         run = public_native_run(connection)
     if run is None:
@@ -47,26 +79,58 @@ def rebuild():
     if not passages:
         raise ValueError("The public extraction has no searchable text.")
 
-    index = f"{INDEX}-{uuid4().hex}"
+    fields = MAPPING.copy()
+    metadata = {"parser_version": run["parser_version"], "extraction_sha256": sha256(data).hexdigest()}
+    if with_vectors:
+        model, dimension = embedding_config()
+        fields["vector"] = {"type": "knn_vector", "dimension": dimension}
+        metadata["embedding_model"] = model
+    mapping = {"dynamic": "strict", "properties": fields, "_meta": metadata}
+    fingerprint = json.dumps([mapping, [hit_id for hit_id, _ in passages]], sort_keys=True).encode()
+    index = f"{INDEX}-{sha256(fingerprint).hexdigest()[:24]}"
+    _create_index(index, mapping)
+
+    if with_vectors:
+        indexed = opensearch(f"/{index}/_mget?_source=false", "POST", {
+            "ids": [hit_id for hit_id, _ in passages],
+        }, timeout=90)
+        existing = {doc["_id"] for doc in indexed["docs"] if doc.get("found")}
+        remaining = [row for row in passages if row[0] not in existing]
+        for batch in batched(remaining, 4):
+            vectors = embed_for_search([passage["text"] for _, passage in batch])
+            for (_, passage), vector in zip(batch, vectors, strict=True):
+                passage["vector"] = vector
+            _index_passages(index, batch)
+    else:
+        _index_passages(index, passages)
+    opensearch(f"/{index}/_refresh", "POST", timeout=90)
+    opensearch("/_aliases", "POST", {"actions": [
+        {"remove": {"index": f"{INDEX}-*", "alias": INDEX, "must_exist": False}},
+        {"add": {"index": index, "alias": INDEX}},
+    ]}, timeout=90)
+    return index, len(passages)
+
+
+def _create_index(index, mapping):
+    try:
+        opensearch(f"/{index}/_mapping", timeout=90)
+        return
+    except LocalServiceHTTPError as error:
+        if error.status != 404:
+            raise
     opensearch(f"/{index}", "PUT", {
         "settings": {"number_of_shards": 1, "number_of_replicas": 0},
-        "mappings": {
-            "dynamic": "strict",
-            "properties": MAPPING,
-            "_meta": {"parser_version": run["parser_version"], "extraction_sha256": sha256(data).hexdigest()},
-        },
-    })
+        "mappings": mapping,
+    }, timeout=90)
+
+
+def _index_passages(index, passages):
     lines = []
     for hit_id, passage in passages:
         lines.extend(({"index": {"_id": hit_id}}, passage))
     bulk = "".join(json.dumps(line) + "\n" for line in lines).encode()
-    if opensearch(f"/{index}/_bulk?refresh=true", "POST", bulk)["errors"]:
+    if opensearch(f"/{index}/_bulk", "POST", bulk, timeout=90)["errors"]:
         raise OSError("Some passages failed to index. The search alias was left in place.")
-    opensearch("/_aliases", "POST", {"actions": [
-        {"remove": {"index": f"{INDEX}-*", "alias": INDEX, "must_exist": False}},
-        {"add": {"index": index, "alias": INDEX}},
-    ]})
-    return index, len(passages)
 
 
 def page_passages(pages):
@@ -91,10 +155,12 @@ def page_passages(pages):
             start = end - 200
 
 
-def opensearch(path, method="GET", body=None):
-    return request_json(9200, path, method, body)
+def opensearch(path, method="GET", body=None, timeout=20):
+    return request_json(9200, path, method, body, timeout=timeout)
 
 
 if __name__ == "__main__":
-    name, count = rebuild()
+    parser = argparse.ArgumentParser(description="Rebuild the public search index from native evidence.")
+    parser.add_argument("--dense", action="store_true", help="Add embeddings to the index.")
+    name, count = rebuild(parser.parse_args().dense)
     print(f"Indexed {count} public passages in {name}")
