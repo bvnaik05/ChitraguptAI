@@ -43,7 +43,7 @@ class InvestigationCitation(PublicLookup):
 
 
 class ToolResult(PublicLookup):
-    status: Literal["supported", "evidence_gap"]
+    status: Literal["supported", "evidence_gap", "dependency_error"]
     detail: str
     citation: InvestigationCitation | None = None
     predecessor_id: str | None = None

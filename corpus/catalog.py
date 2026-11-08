@@ -11,7 +11,10 @@ from corpus.import_source import EDITION_ID, ROOT
 
 
 def connect(**options):
-    return psycopg.connect(os.environ["CHITRAGUPT_DATABASE_URL"], row_factory=dict_row, **options)
+    dsn = os.environ.get("CHITRAGUPT_DATABASE_URL")
+    if not dsn:
+        raise psycopg.OperationalError("The local catalog is not configured.")
+    return psycopg.connect(dsn, row_factory=dict_row, **options)
 
 
 def artifact_directory(checksum: str):

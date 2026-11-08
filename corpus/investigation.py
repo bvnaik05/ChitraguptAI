@@ -1,10 +1,12 @@
 from typing import Literal, TypedDict
 
+from langgraph.errors import GraphRecursionError
 from langgraph.graph import END, START, StateGraph
 from langsmith import tracing_context
 from pydantic import Field
 
 from corpus.investigation_intent import ChangeLookup, route_intent
+from corpus.investigation_run import InvestigationRun
 from corpus.investigation_tools import (
     IdentifierLookup,
     InvestigationCitation,
@@ -26,11 +28,13 @@ class Investigation(PublicLookup):
 
 class ChangeState(TypedDict, total=False):
     request: ChangeLookup
+    run: InvestigationRun
     latest: ToolResult
     result: Investigation
 
 
-def investigate(question: str) -> Investigation:
+def investigate(question: str, run: InvestigationRun | None = None) -> Investigation:
+    run = run if run is not None else InvestigationRun()
     request = route_intent(question)
     if request is None:
         return Investigation(
@@ -39,16 +43,22 @@ def investigate(question: str) -> Investigation:
         )
     if isinstance(request, ChangeLookup):
         # Graph state contains source excerpts. Keep it out of hosted tracing.
-        with tracing_context(enabled=False):
-            return change_graph.invoke({"request": request}, {"recursion_limit": 4})["result"]
+        try:
+            with tracing_context(enabled=False):
+                return change_graph.invoke({"request": request, "run": run}, {"recursion_limit": 4})["result"]
+        except GraphRecursionError:
+            return Investigation(
+                status="dependency_error", detail="The investigation reached its workflow step limit.",
+                academic_year=request.academic_year,
+            )
     if isinstance(request, IdentifierLookup):
-        return _as_investigation(resolve_identifier(request))
-    return _as_investigation(resolve_provision(request), request.academic_year)
+        return _as_investigation(run.call(resolve_identifier, request))
+    return _as_investigation(run.call(resolve_provision, request), request.academic_year)
 
 
 def _read_applicable(state: ChangeState) -> ChangeState:
     request = state["request"]
-    latest = resolve_provision(request)
+    latest = state["run"].call(resolve_provision, request)
     result = _as_investigation(latest, request.academic_year)
     if result.status == "supported":
         citation = result.citations[0]
@@ -73,7 +83,7 @@ def _needs_predecessor(state: ChangeState) -> Literal["follow", "finish"]:
 def _read_predecessor(state: ChangeState) -> ChangeState:
     request, latest = state["request"], state["latest"]
     current = state["result"]
-    previous = resolve_provision(ProvisionLookup(
+    previous = state["run"].call(resolve_provision, ProvisionLookup(
         provision_id=request.provision_id, academic_year=request.academic_year - 1,
     ))
     if (
@@ -85,7 +95,7 @@ def _read_predecessor(state: ChangeState) -> ChangeState:
             "status": "partial",
             "detail": "The applicable wording was verified. The wording it replaced could not be verified.",
             "gaps": (
-                previous.gaps or [previous.detail] if previous.status == "evidence_gap"
+                previous.gaps or [previous.detail] if previous.status != "supported"
                 else ["The previous lookup did not return the cited predecessor."]
             ),
         })}

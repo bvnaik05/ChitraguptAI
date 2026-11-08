@@ -1,7 +1,10 @@
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+
+from psycopg import OperationalError
 
 from corpus.investigation import investigate
+from corpus.investigation_run import DEADLINE_DETAIL, MAX_TOOL_CALLS, InvestigationRun
 from corpus.investigation_tools import InvestigationCitation, ToolResult
 
 
@@ -70,3 +73,32 @@ class InvestigationTest(unittest.TestCase):
         self.assertIn("stayed the same", investigate(CHANGE).detail)
         self.assertEqual(investigate("What changed in the first proviso in 2024?").status, "clarification")
         self.resolve.assert_called_once()
+
+    def test_dependency_failures_are_terminal_or_partial(self):
+        self.resolve.side_effect = OperationalError("sensitive connection details")
+        result = investigate(CHANGE)
+        self.assertEqual(result.status, "dependency_error")
+        self.assertNotIn("sensitive", result.detail)
+        self.resolve.assert_called_once()
+
+        self.resolve.side_effect = [reviewed(2024, 2021), OperationalError("sensitive connection details")]
+        result = investigate(CHANGE)
+        self.assertEqual(result.status, "partial")
+        self.assertEqual([citation.id for citation in result.citations], ["span-2024"])
+        self.assertNotIn("sensitive", " ".join(result.gaps))
+
+    def test_expired_tool_result_never_starts_a_follow_up(self):
+        self.resolve.return_value = reviewed(2024, 2021)
+        with patch("corpus.investigation_run.monotonic", side_effect=[0, 1, 20]):
+            result = investigate(CHANGE, InvestigationRun())
+        self.assertEqual(result.detail, DEADLINE_DETAIL)
+        self.assertEqual(result.citations, [])
+        self.resolve.assert_called_once()
+
+    def test_tool_budget_blocks_the_seventh_call(self):
+        run = InvestigationRun()
+        tool = Mock(return_value=reviewed(2024))
+        for _ in range(MAX_TOOL_CALLS):
+            self.assertEqual(run.call(tool, None).status, "supported")
+        self.assertIn("tool-call limit", run.call(tool, None).detail)
+        self.assertEqual(tool.call_count, MAX_TOOL_CALLS)
