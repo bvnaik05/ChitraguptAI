@@ -1,9 +1,11 @@
 from concurrent.futures import ThreadPoolExecutor
 
 from corpus.search_index import dense_search, dense_snapshot, keyword_search
+from corpus.search_models import rerank
 
 
 CANDIDATES = 20
+RERANK_SHORTLIST = 12
 RRF_K = 60
 
 
@@ -14,6 +16,8 @@ def ranked_search(query, limit, stage):
         return dense_search(query, limit)
     index, _ = dense_snapshot()
     keyword, dense = parallel_search(query, index)
+    if stage == "reranked":
+        return rerank(query, fuse(keyword, dense, max(limit, RERANK_SHORTLIST)))[:limit]
     return fuse(keyword, dense, limit)
 
 

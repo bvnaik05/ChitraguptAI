@@ -8,10 +8,15 @@ from tokenizers import Tokenizer
 
 
 E5_MODEL = "multilingual-e5-small-vnni@614241f622f53c4eeff9890bdc4f31cfecc418b3"
+MINILM_MODEL = "mmarco-mminilmv2-vnni@1427fd652930e4ba29e8149678df786c240d8825"
 CHECKSUMS = {
     E5_MODEL: (
         "dd476dd0c2514e9b9be83aeb3853fac0763e0bdf4a71645407587d77c48a2d88",
         "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39",
+    ),
+    MINILM_MODEL: (
+        "1825907d6c1a9001ff78124780bbde20a614a8c3df3b63409cf3c72c6fe5c8b4",
+        "62c24cdc13d4c9952d63718d6c9fa4c287974249e16b7ade6d5a85e7bbb75626",
     ),
 }
 
@@ -20,6 +25,11 @@ def vectors(directory, texts):
     hidden, mask = _run(directory, E5_MODEL, texts)
     pooled = (hidden * mask[:, :, None]).sum(axis=1) / mask.sum(axis=1, keepdims=True)
     return (pooled / np.linalg.norm(pooled, axis=1, keepdims=True)).tolist()
+
+
+def scores(directory, query, texts):
+    output, _ = _run(directory, MINILM_MODEL, [(query, text) for text in texts])
+    return output.reshape(-1).tolist()
 
 
 def _run(directory, model, inputs):

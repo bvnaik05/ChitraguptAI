@@ -31,7 +31,7 @@ def find_identifier(q: SearchQuery):
 @app.get("/search")
 def search(
     q: SearchQuery, limit: Annotated[int, Query(ge=1, le=20)] = 5,
-    stage: Literal["bm25", "dense", "hybrid"] = "bm25",
+    stage: Literal["bm25", "dense", "hybrid", "reranked"] = "bm25",
 ):
     try:
         return ranked_search(q, limit, stage)

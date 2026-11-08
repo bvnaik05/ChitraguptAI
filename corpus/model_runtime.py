@@ -6,6 +6,8 @@ from pathlib import Path
 
 EMBEDDING_MODEL = "qwen3-embedding-0.6b-q8@370f27d7550e0def9b39c1f16d3fbaa13aa67728"
 EMBEDDING_PORT = 8081
+RERANKER_MODEL = "qwen3-reranker-0.6b-q8@a02f48bb4f057028298c21fa033da2b30d7742d5"
+RERANKER_PORT = 8082
 
 MODELS = {
     "embedding": (
@@ -13,6 +15,12 @@ MODELS = {
         EMBEDDING_PORT,
         "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",
         ["--embedding", "--pooling", "last"],
+    ),
+    "reranker": (
+        RERANKER_MODEL,
+        RERANKER_PORT,
+        "22c9979ce4fbcdc5acdc310c6641c32797eff1aa980b8f7a2db8a8ea23429a48",
+        ["--embedding", "--reranking", "--pooling", "rank"],
     ),
 }
 

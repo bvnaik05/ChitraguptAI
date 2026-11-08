@@ -2,7 +2,7 @@ import os
 from math import isfinite
 
 from corpus.local_service import request_json
-from corpus.model_runtime import EMBEDDING_MODEL, EMBEDDING_PORT
+from corpus.model_runtime import EMBEDDING_MODEL, EMBEDDING_PORT, RERANKER_MODEL, RERANKER_PORT
 
 
 EMBEDDING_DIMENSION = 1024
@@ -29,6 +29,14 @@ def embed_for_search(texts, *, query=False):
     return embed(texts, timeout=240)
 
 
+def reranker_model():
+    if os.environ.get("CHITRAGUPT_MINILM_DIR"):
+        from corpus.onnx_search import MINILM_MODEL
+
+        return MINILM_MODEL
+    return RERANKER_MODEL
+
+
 def embed(texts, timeout=30):
     response = request_json(EMBEDDING_PORT, "/v1/embeddings", "POST", {
         "model": EMBEDDING_MODEL,
@@ -51,3 +59,35 @@ def embed(texts, timeout=30):
         return vectors
     except (KeyError, TypeError, ValueError) as error:
         raise OSError("The embedding service returned invalid vectors.") from error
+
+
+def rerank(query, passages):
+    if not passages:
+        return []
+    texts = [passage["text"] for passage in passages]
+    directory = os.environ.get("CHITRAGUPT_MINILM_DIR")
+    if directory:
+        from corpus.onnx_search import scores
+
+        ranking = [{"index": i, "relevance_score": score} for i, score in enumerate(scores(directory, query, texts))]
+        return _rank(passages, ranking)
+    response = request_json(RERANKER_PORT, "/v1/rerank", "POST", {
+        "model": RERANKER_MODEL,
+        "query": query,
+        "documents": texts,
+    }, timeout=90)
+    try:
+        if response["model"] != RERANKER_MODEL:
+            raise ValueError("Unexpected reranking model.")
+        return _rank(passages, response["results"])
+    except (KeyError, TypeError, ValueError) as error:
+        raise OSError("The reranking service returned invalid scores.") from error
+
+
+def _rank(passages, scores):
+    if sorted(item["index"] for item in scores) != list(range(len(passages))):
+        raise OSError("Expected one reranking score for each passage.")
+    if not all(isfinite(item["relevance_score"]) for item in scores):
+        raise OSError("Invalid reranking score.")
+    order = sorted(scores, key=lambda item: (-item["relevance_score"], item["index"]))
+    return [passages[item["index"]] for item in order]
