@@ -10,8 +10,8 @@ from psycopg.rows import dict_row
 from corpus.import_source import EDITION_ID, ROOT
 
 
-def connect():
-    return psycopg.connect(os.environ["CHITRAGUPT_DATABASE_URL"], row_factory=dict_row)
+def connect(**options):
+    return psycopg.connect(os.environ["CHITRAGUPT_DATABASE_URL"], row_factory=dict_row, **options)
 
 
 def artifact_directory(checksum: str):

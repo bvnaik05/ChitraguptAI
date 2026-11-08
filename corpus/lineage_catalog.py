@@ -9,6 +9,7 @@ import pypdfium2 as pdfium
 from psycopg.types.json import Jsonb
 
 from corpus.catalog import connect, register_artifact
+from corpus.extract import pdf_lock
 from corpus.import_source import MAX_BYTES, ROOT, fetch_source, save_artifact
 
 
@@ -67,6 +68,14 @@ def read_reviewed_source(edition_id):
         data = stream.read(MAX_BYTES + 1)
     _verify_source(data, edition_id)
     return data
+
+
+def read_reviewed_revision(edition_id, provision_id):
+    source = SOURCES[edition_id]
+    item = next(item for item in source["revisions"] if item["provision"] == provision_id)
+    data = read_reviewed_source(edition_id)
+    with pdf_lock:
+        return _read_revisions(data, edition_id, {**source, "revisions": [item]})[0]
 
 
 def _verify_source(data, edition_id):
