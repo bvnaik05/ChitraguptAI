@@ -14,6 +14,30 @@ from corpus.import_source import EDITION_ID, ROOT
 MAX_PAGES = 150
 
 
+class NativeEvidenceUnavailable(OSError):
+    pass
+
+
+def read_native_snapshot(run):
+    path = artifact_directory(run["sha256"]) / f"{run['id']}.json"
+    try:
+        data = path.read_bytes()
+        pages = json.loads(data)["pages"]
+        numbers = set()
+        for page in pages:
+            number = page["page"]
+            if type(number) is not int or not 1 <= number <= MAX_PAGES or number in numbers:
+                raise ValueError("Invalid physical page number.")
+            if not isinstance(page["text"], str):
+                raise ValueError("Invalid page text.")
+            numbers.add(number)
+        if not numbers:
+            raise ValueError("No physical pages.")
+    except (OSError, TypeError, ValueError, KeyError) as error:
+        raise NativeEvidenceUnavailable("The native extraction could not be read.") from error
+    return data, pages
+
+
 def extract_native(path):
     with pdfium.PdfDocument(path) as document:
         if not 1 <= len(document) <= MAX_PAGES:
