@@ -12,12 +12,29 @@ class IdentifierTest(unittest.TestCase):
         self.connection.execute.return_value.fetchone.return_value = {
             "notification_number": "1-1/2020 (DEB-I)"
         }
+        self.connection.execute.return_value.fetchall.return_value = []
 
     @patch("corpus.search.notification_evidence")
     def test_exact_number_links_to_its_evidence(self, evidence):
+        self.connection.execute.return_value.fetchall.return_value = [{"id": "run-id"}]
+        self.connection.execute.return_value.fetchone.side_effect = [
+            {"notification_number": "1-1/2020 (DEB-I)"}, None,
+        ]
         evidence.return_value = NotificationEvidence(value="1-1/2020(DEB-I)", page=56, start=0, end=15)
         result = lookup_identifier(self.connection, " 1-1/2020(deb-i) ")
         self.assertTrue(result["page_url"].endswith("?page=56"))
+        self.assertEqual(result["review_state"], "pending")
+
+    @patch("corpus.search.notification_evidence")
+    def test_rejected_notification_remains_searchable_without_evidence(self, evidence):
+        self.connection.execute.return_value.fetchall.return_value = [{"id": "run-id"}]
+        self.connection.execute.return_value.fetchone.side_effect = [
+            {"notification_number": "1-1/2020 (DEB-I)"}, {"decision": "rejected"},
+        ]
+        result = lookup_identifier(self.connection, "1-1/2020 (DEB-I)")
+        self.assertEqual(result["review_state"], "rejected")
+        self.assertIsNone(result["evidence"])
+        evidence.assert_not_called()
 
     def test_partial_and_different_numbers_are_not_matches(self):
         for query in ("1-1/2020", "1-10/2020 (DEB-I)", "Find 1-1/2020 (DEB-I)"):

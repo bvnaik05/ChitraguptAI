@@ -1,7 +1,5 @@
 from contextlib import closing
-from hashlib import sha256
 from io import BytesIO
-from threading import Lock
 from typing import Annotated, Literal
 
 import pypdfium2 as pdfium
@@ -11,8 +9,8 @@ from psycopg import OperationalError
 from pydantic import BaseModel, ConfigDict, Field
 
 from corpus.answer import Answer, answer_question
-from corpus.catalog import artifact_directory, connect
-from corpus.extract import MAX_PAGES, NativeEvidenceUnavailable
+from corpus.catalog import connect
+from corpus.extract import MAX_PAGES, NativeEvidenceUnavailable, pdf_lock, read_source_pdf
 from corpus.import_source import EDITION_ID
 from corpus.lineage_api import router as lineage_router
 from corpus.ranked_search import ranked_search
@@ -23,7 +21,6 @@ from corpus.search import lookup_identifier
 app = FastAPI(title="ChitraguptAI intake")
 app.include_router(lineage_router)
 Checksum = Annotated[str, Path(pattern=r"^[0-9a-f]{64}$")]
-pdf_lock = Lock()
 SearchQuery = Annotated[str, Query(min_length=1, max_length=240, pattern=r"\S")]
 
 
@@ -107,11 +104,8 @@ def render_page(checksum: Checksum, page: Annotated[int, Query(ge=1, le=MAX_PAGE
     if source is None:
         raise HTTPException(404, "Artifact not found.")
 
-    path = artifact_directory(checksum) / "source.pdf"
     try:
-        data = path.read_bytes()
-        if sha256(data).hexdigest() != checksum:
-            raise HTTPException(422, "The source PDF failed checksum verification.")
+        data = read_source_pdf(checksum)
         with pdf_lock, pdfium.PdfDocument(data) as document:
             if page > len(document):
                 raise HTTPException(404, "Page not found.")
@@ -120,6 +114,6 @@ def render_page(checksum: Checksum, page: Annotated[int, Query(ge=1, le=MAX_PAGE
                 with closing(pdf_page.render(scale=scale)) as bitmap:
                     output = BytesIO()
                     bitmap.to_pil().save(output, format="PNG")
-    except (OSError, pdfium.PdfiumError):
+    except (OSError, ValueError, pdfium.PdfiumError):
         raise HTTPException(422, "The source PDF could not be rendered.") from None
     return Response(output.getvalue(), media_type="image/png")

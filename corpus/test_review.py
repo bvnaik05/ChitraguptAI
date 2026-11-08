@@ -1,5 +1,6 @@
 import json
 import unittest
+from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -13,10 +14,12 @@ class NotificationEvidenceTest(unittest.TestCase):
     def test_proposal_points_to_exact_text_on_physical_page(self):
         run = {"id": uuid4(), "sha256": "a" * 64, "method": "native", "status": "ready"}
         text = "No. F. 1-1/2020(DEB-I). In exercise of the powers"
-        document = {"pages": [{"page": 56, "label": "Gazette", "text": text}]}
+        document = {"pages": [{"page": page, "text": text if page == 56 else ""} for page in range(1, 57)]}
+        snapshot = json.dumps(document).encode()
+        run.update(page_count=56, snapshot_sha256=sha256(snapshot).hexdigest())
         with TemporaryDirectory() as temporary:
             directory = Path(temporary)
-            (directory / f"{run['id']}.json").write_text(json.dumps(document), encoding="utf-8")
+            (directory / f"{run['id']}.json").write_bytes(snapshot)
             with patch("corpus.extract.artifact_directory", return_value=directory):
                 evidence = notification_evidence(run)
 
