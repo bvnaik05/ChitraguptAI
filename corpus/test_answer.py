@@ -2,7 +2,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from corpus.answer import _generate, answer_question, validate_selection
+from corpus.answer import _bounded_packet, _generate, answer_question, validate_selection
 from corpus.evidence import Citation
 from corpus.model_runtime import GENERATOR_MODEL
 from corpus.search import PUBLIC_CHECKSUM
@@ -73,3 +73,8 @@ class AnswerTest(unittest.TestCase):
         content = request.call_args.args[3]["messages"][1]["content"]
         self.assertNotIn("<|", content)
         self.assertEqual(json.loads(content)["question"], question)
+
+    def test_packet_budget_keeps_the_question_specific_excerpt(self):
+        other = self.citation.model_copy(update={"quote": "Student admission " * 70})
+        packet = _bounded_packet("How often is an academic audit?", [other, self.citation])
+        self.assertEqual(packet, {1: self.citation})
