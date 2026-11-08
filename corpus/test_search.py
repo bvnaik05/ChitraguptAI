@@ -3,7 +3,7 @@ from unittest.mock import Mock, patch
 
 from corpus.review import NotificationEvidence
 from corpus.search import lookup_identifier
-from corpus.search_index import keyword_search, page_passages
+from corpus.search_index import _rebuild, keyword_search, page_passages, rebuild
 
 
 class IdentifierTest(unittest.TestCase):
@@ -61,3 +61,27 @@ class PassageTest(unittest.TestCase):
         for _, passage in passages:
             self.assertEqual(passage["page"], 6)
             self.assertEqual(passage["text"], text[passage["start"]:passage["end"]])
+
+
+class RebuildTest(unittest.TestCase):
+    @patch("corpus.search_index.connect")
+    @patch("corpus.search_index._rebuild")
+    def test_a_second_rebuild_cannot_start_while_the_lock_is_held(self, build, connect):
+        connection = connect.return_value.__enter__.return_value
+        connection.execute.return_value.fetchone.return_value = {"acquired": False}
+        with self.assertRaisesRegex(OSError, "already running"):
+            rebuild()
+        build.assert_not_called()
+
+    @patch("corpus.search_index._publish")
+    @patch("corpus.search_index.opensearch")
+    @patch("corpus.search_index._index_passages")
+    @patch("corpus.search_index._create_index")
+    @patch("corpus.search_index.read_native_snapshot")
+    @patch("corpus.search_index.public_native_run")
+    def test_old_snapshot_does_not_publish_after_a_new_extraction(self, get_run, read, _create, _index, _search, publish):
+        get_run.side_effect = [{"id": "old", "parser_version": "test"}, {"id": "new"}]
+        read.return_value = (b"snapshot", [{"page": 1, "text": "policy"}])
+        with self.assertRaisesRegex(OSError, "newer extraction"):
+            _rebuild(Mock(), False)
+        publish.assert_not_called()

@@ -44,10 +44,16 @@ def dense_search(query, limit, index=None):
 
 def active_snapshot():
     mappings = opensearch(f"/{INDEX}/_mapping")
-    if len(mappings) != 1:
-        raise OSError("Expected one active public search index.")
-    index, mapping = next(iter(mappings.items()))
-    return index, mapping["mappings"].get("_meta", {})
+    try:
+        if len(mappings) != 1:
+            raise ValueError("Expected one active public search index.")
+        index, mapping = next(iter(mappings.items()))
+        metadata = mapping["mappings"].get("_meta", {})
+        if not isinstance(metadata, dict):
+            raise ValueError("Expected an index metadata object.")
+        return index, metadata
+    except (AttributeError, TypeError, KeyError, ValueError) as error:
+        raise OSError("The active public index has invalid metadata.") from error
 
 
 def dense_snapshot():
@@ -78,7 +84,15 @@ def _search(index, limit, query):
 
 def rebuild(with_vectors=False):
     with connect() as connection:
-        run = public_native_run(connection)
+        connection.autocommit = True
+        locked = connection.execute("SELECT pg_try_advisory_lock(4981035) AS acquired").fetchone()
+        if not locked["acquired"]:
+            raise OSError("A public search rebuild is already running.")
+        return _rebuild(connection, with_vectors)
+
+
+def _rebuild(connection, with_vectors):
+    run = public_native_run(connection)
     if run is None:
         raise ValueError("Extract native text from the public source before indexing.")
 
@@ -96,6 +110,8 @@ def rebuild(with_vectors=False):
     mapping = {"dynamic": "strict", "properties": fields, "_meta": metadata}
     fingerprint = json.dumps([mapping, [hit_id for hit_id, _ in passages]], sort_keys=True).encode()
     index = f"{INDEX}-{sha256(fingerprint).hexdigest()[:24]}"
+    # Identical extraction bytes can reuse the same passages and vectors.
+    metadata["extraction_id"] = str(run["id"])
     _create_index(index, mapping)
 
     if with_vectors:
@@ -112,24 +128,46 @@ def rebuild(with_vectors=False):
     else:
         _index_passages(index, passages)
     opensearch(f"/{index}/_refresh", "POST", timeout=90)
-    opensearch("/_aliases", "POST", {"actions": [
-        {"remove": {"index": f"{INDEX}-*", "alias": INDEX, "must_exist": False}},
-        {"add": {"index": index, "alias": INDEX}},
-    ]}, timeout=90)
+    latest = public_native_run(connection)
+    if latest is None or latest["id"] != run["id"]:
+        raise OSError("A newer extraction is ready. The search alias was left in place.")
+    _publish(index)
     return index, len(passages)
+
+
+def _publish(index):
+    actions = []
+    try:
+        current, _ = active_snapshot()
+    except LocalServiceHTTPError as error:
+        if error.status != 404:
+            raise
+    else:
+        if current == index:
+            return
+        actions.append({"remove": {"index": current, "alias": INDEX, "must_exist": True}})
+    actions.append({"add": {"index": index, "alias": INDEX}})
+    result = opensearch("/_aliases", "POST", {"actions": actions}, timeout=90)
+    if result.get("acknowledged") is not True:
+        raise OSError("Search index publication was not acknowledged.")
 
 
 def _create_index(index, mapping):
     try:
-        opensearch(f"/{index}/_mapping", timeout=90)
-        return
+        current = opensearch(f"/{index}/_mapping", timeout=90)[index]["mappings"].get("_meta", {})
     except LocalServiceHTTPError as error:
         if error.status != 404:
             raise
-    opensearch(f"/{index}", "PUT", {
-        "settings": {"number_of_shards": 1, "number_of_replicas": 0},
-        "mappings": mapping,
-    }, timeout=90)
+        opensearch(f"/{index}", "PUT", {
+            "settings": {"number_of_shards": 1, "number_of_replicas": 0},
+            "mappings": mapping,
+        }, timeout=90)
+    else:
+        target = mapping["_meta"]
+        if any(current.get(key) != value for key, value in target.items() if key != "extraction_id"):
+            raise OSError("The existing search index has unexpected snapshot metadata.")
+        if current.get("extraction_id") != target["extraction_id"]:
+            opensearch(f"/{index}/_mapping", "PUT", {"_meta": target}, timeout=90)
 
 
 def _index_passages(index, passages):
