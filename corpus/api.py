@@ -13,17 +13,27 @@ from corpus.extract import MAX_PAGES
 from corpus.import_source import EDITION_ID
 from corpus.review import notification_evidence
 from corpus.search import lookup_identifier
+from corpus.search_index import keyword_search
 
 
 app = FastAPI(title="ChitraguptAI intake")
 Checksum = Annotated[str, Path(pattern=r"^[0-9a-f]{64}$")]
 pdf_lock = Lock()
+SearchQuery = Annotated[str, Query(min_length=1, max_length=240, pattern=r"\S")]
 
 
 @app.get("/search/identifier")
-def find_identifier(q: Annotated[str, Query(min_length=1, max_length=240)]):
+def find_identifier(q: SearchQuery):
     with connect() as connection:
         return lookup_identifier(connection, q)
+
+
+@app.get("/search")
+def search(q: SearchQuery, limit: Annotated[int, Query(ge=1, le=20)] = 5):
+    try:
+        return keyword_search(q, limit)
+    except OSError as error:
+        raise HTTPException(503, "Public search is unavailable.") from error
 
 
 @app.get("/artifacts")

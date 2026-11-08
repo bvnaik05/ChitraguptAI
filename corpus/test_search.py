@@ -3,6 +3,7 @@ from unittest.mock import Mock, patch
 
 from corpus.review import NotificationEvidence
 from corpus.search import lookup_identifier
+from corpus.search_index import page_passages
 
 
 class IdentifierTest(unittest.TestCase):
@@ -22,3 +23,19 @@ class IdentifierTest(unittest.TestCase):
         for query in ("1-1/2020", "1-10/2020 (DEB-I)", "Find 1-1/2020 (DEB-I)"):
             with self.subTest(query=query):
                 self.assertIsNone(lookup_identifier(self.connection, query))
+
+
+class PassageTest(unittest.TestCase):
+    def test_passages_preserve_source_offsets_and_overlap(self):
+        text = "प्रवेश distance learning " * 80
+        pages = [{"page": 5, "text": ""}, {"page": 6, "text": text}]
+        passages = list(page_passages(pages))
+        self.assertEqual(passages, list(page_passages(pages)))
+        self.assertGreater(len(passages), 1)
+        self.assertEqual(passages[0][1]["start"], 0)
+        self.assertEqual(passages[-1][1]["end"], len(text))
+        for (_, first), (_, second) in zip(passages, passages[1:]):
+            self.assertEqual(first["end"] - second["start"], 200)
+        for _, passage in passages:
+            self.assertEqual(passage["page"], 6)
+            self.assertEqual(passage["text"], text[passage["start"]:passage["end"]])
