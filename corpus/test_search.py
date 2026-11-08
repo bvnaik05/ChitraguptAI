@@ -4,6 +4,7 @@ from unittest.mock import Mock, patch
 from corpus.review import NotificationEvidence
 from corpus.search import lookup_identifier
 from corpus.search_index import _rebuild, keyword_search, page_passages, rebuild
+from corpus.search_terms import expand_query, policy_terms
 
 
 class IdentifierTest(unittest.TestCase):
@@ -43,6 +44,19 @@ class IdentifierTest(unittest.TestCase):
 
 
 class PassageTest(unittest.TestCase):
+    def test_hindi_policy_terms_expand_without_losing_the_original_query(self):
+        question = "तृतीय पक्ष का शैक्षणिक ऑडिट कब होता है?"
+        self.assertEqual(policy_terms(question), ["academic audit", "third party academic audit"])
+        self.assertTrue(expand_query(question).startswith(question))
+        self.assertEqual(expand_query("academic audit"), "academic audit")
+
+    @patch("corpus.search_index.opensearch", return_value={"timed_out": False, "hits": {"hits": []}})
+    def test_keyword_search_boosts_recognized_policy_phrases(self, request):
+        keyword_search("छात्रों की शिकायतें", 5)
+        clauses = request.call_args.args[2]["query"]["bool"]
+        self.assertIn("छात्रों की शिकायतें", clauses["must"][0]["match"]["text"])
+        self.assertEqual(clauses["should"][0]["match_phrase"]["text"]["query"], "grievance redress mechanism")
+
     @patch("corpus.search_index.opensearch", return_value={"timed_out": False, "hits": {}})
     def test_invalid_search_response_is_a_dependency_failure(self, _request):
         with self.assertRaisesRegex(OSError, "invalid passages"):

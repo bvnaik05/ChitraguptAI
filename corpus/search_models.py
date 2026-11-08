@@ -3,6 +3,7 @@ from math import isfinite
 
 from corpus.local_service import request_json
 from corpus.model_runtime import EMBEDDING_MODEL, EMBEDDING_PORT, RERANKER_MODEL, RERANKER_PORT
+from corpus.search_terms import expand_query
 
 
 EMBEDDING_DIMENSION = 1024
@@ -18,6 +19,8 @@ def embedding_config():
 
 
 def embed_for_search(texts, *, query=False):
+    if query:
+        texts = [expand_query(text) for text in texts]
     directory = os.environ.get("CHITRAGUPT_E5_DIR")
     if directory:
         from corpus.onnx_search import vectors
@@ -64,6 +67,7 @@ def embed(texts, timeout=30):
 def rerank(query, passages):
     if not passages:
         return []
+    query = expand_query(query)
     texts = [passage["text"] for passage in passages]
     directory = os.environ.get("CHITRAGUPT_MINILM_DIR")
     if directory:

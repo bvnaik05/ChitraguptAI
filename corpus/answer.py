@@ -11,6 +11,7 @@ from corpus.evidence import Citation, retrieve_evidence, reviewed_citation
 from corpus.import_source import EDITION_ID
 from corpus.local_service import request_json
 from corpus.model_runtime import GENERATOR_MODEL, GENERATOR_PORT
+from corpus.search_terms import expand_query
 
 
 OUTSIDE_EDITION = re.compile(
@@ -139,7 +140,7 @@ def validate_selection(selection, packet):
 
 
 def _bounded_packet(question, citations):
-    terms = set(TERMS.findall(question.casefold())) - STOP_WORDS
+    terms = set(TERMS.findall(expand_query(question).casefold())) - STOP_WORDS
     ranked = [
         (len(terms.intersection(TERMS.findall(citation.quote.casefold()))), citation)
         for citation in citations

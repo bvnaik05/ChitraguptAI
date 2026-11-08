@@ -8,6 +8,7 @@ from corpus.extract import read_native_snapshot
 from corpus.local_service import LocalServiceHTTPError, request_json
 from corpus.search import PUBLIC_CHECKSUM, page_url, public_native_run
 from corpus.search_models import embed_for_search, embedding_config
+from corpus.search_terms import policy_terms
 
 
 INDEX = "chitragupt-public"
@@ -22,9 +23,11 @@ MAPPING = {
 
 
 def keyword_search(query, limit, index=INDEX):
+    terms = policy_terms(query)
     return _search(index, limit, {"bool": {
         "filter": [PUBLIC_FILTER],
-        "must": [{"match": {"text": query}}],
+        "must": [{"match": {"text": " ".join((query, *terms))}}],
+        "should": [{"match_phrase": {"text": {"query": term, "boost": 3}}} for term in terms],
     }})
 
 
