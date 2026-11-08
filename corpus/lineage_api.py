@@ -1,13 +1,11 @@
-from hashlib import sha256
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Path, Query, Response
 from psycopg.errors import UndefinedTable
 
 from corpus.catalog import connect
-from corpus.import_source import MAX_BYTES
-from corpus.lineage import clause_history, reviewed_sources
-from corpus.lineage_catalog import PROVISIONS, SOURCES, source_path
+from corpus.lineage import catalog_sources, clause_history
+from corpus.lineage_catalog import PROVISIONS, SOURCES, read_reviewed_source
 from corpus.lineage_impact import amendment_impact
 
 
@@ -39,18 +37,17 @@ def source_snapshot(edition_id: PublicId, checksum: Checksum):
         raise HTTPException(404, "Reviewed source not found.")
     try:
         with connect() as connection:
-            if edition_id not in reviewed_sources(connection):
+            if not catalog_sources(connection, [edition_id]):
                 raise HTTPException(404, "Reviewed source not found.")
     except UndefinedTable as error:
         raise HTTPException(404, "Reviewed source not found.") from error
 
     try:
-        with source_path(edition_id).open("rb") as stream:
-            data = stream.read(MAX_BYTES + 1)
+        data = read_reviewed_source(edition_id)
     except OSError as error:
         raise HTTPException(404, "Reviewed source not found.") from error
-    if len(data) > MAX_BYTES or sha256(data).hexdigest() != checksum:
-        raise HTTPException(422, "The source failed checksum verification.")
+    except ValueError as error:
+        raise HTTPException(422, "The source failed checksum verification.") from error
 
     pdf = SOURCES[edition_id]["format"] == "pdf"
     return Response(

@@ -24,14 +24,11 @@ def import_edition(connection, edition_id):
     edition = next(item for item in manifest["editions"] if item["id"] == edition_id)
     directory = ROOT / "artifacts" / edition_id
     extension = source["format"]
-    path = source_path(edition_id)
-    if path.exists():
-        with path.open("rb") as stream:
-            data = stream.read(MAX_BYTES + 1)
-    else:
+    try:
+        data = read_reviewed_source(edition_id)
+    except FileNotFoundError:
         data = fetch_source(edition["source_url"])
-    if len(data) > MAX_BYTES or sha256(data).hexdigest() != source["sha256"]:
-        raise ValueError(f"{edition_id} differs from the reviewed source version.")
+        _verify_source(data, edition_id)
     revisions = _read_revisions(data, edition_id, source)
     version = save_artifact(data, edition["source_url"], directory, edition_id, extension)
     metadata = json.loads((version / "metadata.json").read_text(encoding="utf-8"))
@@ -63,6 +60,18 @@ def import_edition(connection, edition_id):
 def source_path(edition_id):
     source = SOURCES[edition_id]
     return ROOT / "artifacts" / edition_id / source["sha256"] / f"source.{source['format']}"
+
+
+def read_reviewed_source(edition_id):
+    with source_path(edition_id).open("rb") as stream:
+        data = stream.read(MAX_BYTES + 1)
+    _verify_source(data, edition_id)
+    return data
+
+
+def _verify_source(data, edition_id):
+    if len(data) > MAX_BYTES or sha256(data).hexdigest() != SOURCES[edition_id]["sha256"]:
+        raise ValueError(f"{edition_id} differs from the reviewed source version.")
 
 
 def _read_revisions(data, edition_id, source):

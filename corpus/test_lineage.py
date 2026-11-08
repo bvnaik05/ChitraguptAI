@@ -1,10 +1,13 @@
 import unittest
 from contextlib import nullcontext
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import MagicMock, patch
 
 from neo4j.exceptions import ServiceUnavailable
 
-from corpus.lineage import clause_history
+from corpus.lineage import clause_history, reviewed_sources
+from corpus.lineage_catalog import SOURCES
 
 
 PROVISO = "ugc-odl-online-3-a-i-proviso-1"
@@ -52,6 +55,12 @@ class ClauseHistoryTest(unittest.TestCase):
         self.assertIsNone(result["applicable"])
         self.assertEqual(result["amendments"], [])
 
+    def test_missing_latest_catalog_revision_is_visible_in_full_history(self):
+        self._revisions(PROVISO, [(2021, 2024, 2020), (2020, 2021, None)])
+        result = clause_history(self.connection, PROVISO)
+        self.assertEqual(result["status"], "evidence_gap")
+        self.assertIn("missing or has unexpected reviewed revisions", " ".join(result["gaps"]))
+
     def test_graph_outage_keeps_known_source_evidence_visible(self):
         self._revisions(PROVISO, [(2020, 2021, None)])
         self.path.side_effect = ServiceUnavailable()
@@ -73,3 +82,17 @@ class ClauseHistoryTest(unittest.TestCase):
         ]
         self.connection.execute.return_value.fetchall.return_value = rows
         self.path.return_value = [row["id"] for row in rows]
+
+
+class ReviewedSourcesTest(unittest.TestCase):
+    def test_corrupt_source_is_unavailable_even_when_the_path_exists(self):
+        edition = "ugc-odl-online-2024"
+        connection = MagicMock()
+        connection.execute.return_value.fetchall.return_value = [
+            {"edition_id": edition, "sha256": SOURCES[edition]["sha256"]},
+        ]
+        with TemporaryDirectory() as temporary:
+            path = Path(temporary) / "source.pdf"
+            path.write_bytes(b"%PDF-corrupt")
+            with patch("corpus.lineage_catalog.source_path", return_value=path):
+                self.assertEqual(reviewed_sources(connection, 2024), {})

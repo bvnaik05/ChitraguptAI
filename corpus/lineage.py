@@ -1,6 +1,6 @@
 from neo4j.exceptions import DriverError, Neo4jError
 
-from corpus.lineage_catalog import PROVISIONS, SOURCES, source_path
+from corpus.lineage_catalog import PROVISIONS, SOURCES, read_reviewed_source
 from corpus.lineage_graph import connect_graph, graph_path
 
 
@@ -22,6 +22,13 @@ def clause_history(connection, provision_id, academic_year=None):
     ]
     missing = [edition for edition in expected_editions(academic_year) if edition not in sources]
     gaps = [f"Reviewed source unavailable: {edition}." for edition in missing]
+    expected_ids = {
+        f"{provision_id}@{SOURCES[edition]['first_year']}"
+        for edition in expected_editions(academic_year)
+        if edition in sources and any(item["provision"] == provision_id for item in SOURCES[edition]["revisions"])
+    }
+    if {row["id"] for row in revisions} != expected_ids:
+        gaps.append("The catalog is missing or has unexpected reviewed revisions for this provision.")
     chain = []
     if revisions:
         try:
@@ -63,19 +70,30 @@ def clause_history(connection, provision_id, academic_year=None):
 
 
 def reviewed_sources(connection, academic_year=None):
-    expected = expected_editions(academic_year)
+    sources = {}
+    for row in catalog_sources(connection, expected_editions(academic_year)):
+        edition = row["edition_id"]
+        try:
+            read_reviewed_source(edition)
+        except (OSError, ValueError):
+            continue
+        sources[edition] = {**row, "snapshot_url": f"/lineage/sources/{edition}/{row['sha256']}"}
+    return sources
+
+
+def catalog_sources(connection, editions):
     rows = connection.execute(
         """SELECT s.*, e.notification_date, a.source_url
            FROM lineage_source s JOIN edition e ON e.id = s.edition_id
            JOIN source_artifact a ON a.edition_id = s.edition_id AND a.sha256 = s.sha256
            WHERE s.edition_id = ANY(%s) ORDER BY e.notification_date""",
-        (expected,),
+        (editions,),
     ).fetchall()
-    return {
-        row["edition_id"]: {**row, "snapshot_url": f"/lineage/sources/{row['edition_id']}/{row['sha256']}"}
+    return [
+        row
         for row in rows
-        if row["sha256"] == SOURCES[row["edition_id"]]["sha256"] and source_path(row["edition_id"]).is_file()
-    }
+        if row["sha256"] == SOURCES[row["edition_id"]]["sha256"]
+    ]
 
 
 def expected_editions(academic_year):

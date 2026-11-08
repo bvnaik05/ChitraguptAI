@@ -3,12 +3,17 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from urllib.request import urlopen
+from urllib.request import HTTPRedirectHandler, build_opener
 
 
 ROOT = Path(__file__).resolve().parents[1]
 EDITION_ID = "ugc-odl-online-2020"
 MAX_BYTES = 20 * 1024 * 1024
+
+
+class RejectRedirects(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise ValueError("The source redirected away from the manifest URL.")
 
 
 def import_source():
@@ -19,9 +24,7 @@ def import_source():
 
 
 def fetch_source(source_url):
-    with urlopen(source_url, timeout=30) as response:
-        if response.geturl() != source_url:
-            raise ValueError("The source redirected away from the manifest URL.")
+    with build_opener(RejectRedirects()).open(source_url, timeout=30) as response:
         return response.read(MAX_BYTES + 1)
 
 
