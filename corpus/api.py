@@ -12,11 +12,18 @@ from corpus.catalog import artifact_directory, connect
 from corpus.extract import MAX_PAGES
 from corpus.import_source import EDITION_ID
 from corpus.review import notification_evidence
+from corpus.search import lookup_identifier
 
 
 app = FastAPI(title="ChitraguptAI intake")
 Checksum = Annotated[str, Path(pattern=r"^[0-9a-f]{64}$")]
 pdf_lock = Lock()
+
+
+@app.get("/search/identifier")
+def find_identifier(q: Annotated[str, Query(min_length=1, max_length=240)]):
+    with connect() as connection:
+        return lookup_identifier(connection, q)
 
 
 @app.get("/artifacts")
