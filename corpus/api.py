@@ -1,0 +1,77 @@
+from contextlib import closing
+from hashlib import sha256
+from io import BytesIO
+from threading import Lock
+from typing import Annotated
+
+import pypdfium2 as pdfium
+from fastapi import FastAPI, HTTPException, Path, Query
+from fastapi.responses import Response
+
+from corpus.catalog import artifact_directory, connect
+from corpus.extract import MAX_PAGES
+from corpus.import_source import EDITION_ID
+from corpus.review import notification_evidence
+
+
+app = FastAPI(title="ChitraguptAI intake")
+Checksum = Annotated[str, Path(pattern=r"^[0-9a-f]{64}$")]
+pdf_lock = Lock()
+
+
+@app.get("/artifacts")
+def list_artifacts():
+    with connect() as connection:
+        return connection.execute(
+            """SELECT a.*, e.notification_date, i.issuer
+               FROM source_artifact a
+               JOIN edition e ON a.edition_id = e.id
+               JOIN instrument i ON e.instrument_id = i.id
+               WHERE a.edition_id = %s
+               ORDER BY a.retrieved_at DESC, a.sha256""",
+            (EDITION_ID,),
+        ).fetchall()
+
+
+@app.get("/artifacts/{checksum}/extractions")
+def list_extractions(checksum: Checksum):
+    with connect() as connection:
+        runs = connection.execute(
+            """SELECT e.*, r.decision, r.reviewer, r.decided_at, r.evidence
+               FROM extraction e LEFT JOIN review_decision r ON r.extraction_id = e.id
+               WHERE e.edition_id = %s AND e.sha256 = %s
+               ORDER BY e.created_at DESC, e.id""",
+            (EDITION_ID, checksum),
+        ).fetchall()
+    for run in runs:
+        if run["evidence"] is None:
+            run["evidence"] = notification_evidence(run)
+    return runs
+
+
+@app.get("/artifacts/{checksum}/page")
+def render_page(checksum: Checksum, page: Annotated[int, Query(ge=1, le=MAX_PAGES)]):
+    with connect() as connection:
+        source = connection.execute(
+            "SELECT 1 FROM source_artifact WHERE edition_id = %s AND sha256 = %s",
+            (EDITION_ID, checksum),
+        ).fetchone()
+    if source is None:
+        raise HTTPException(404, "Artifact not found.")
+
+    path = artifact_directory(checksum) / "source.pdf"
+    try:
+        data = path.read_bytes()
+        if sha256(data).hexdigest() != checksum:
+            raise HTTPException(422, "The source PDF failed checksum verification.")
+        with pdf_lock, pdfium.PdfDocument(data) as document:
+            if page > len(document):
+                raise HTTPException(404, "Page not found.")
+            with closing(document[page - 1]) as pdf_page:
+                scale = min(2, 1500 / max(pdf_page.get_size()))
+                with closing(pdf_page.render(scale=scale)) as bitmap:
+                    output = BytesIO()
+                    bitmap.to_pil().save(output, format="PNG")
+    except (OSError, pdfium.PdfiumError):
+        raise HTTPException(422, "The source PDF could not be rendered.") from None
+    return Response(output.getvalue(), media_type="image/png")

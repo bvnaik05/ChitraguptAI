@@ -26,3 +26,4 @@ __pycache__/
 .pytest_cache/
 node_modules/
 .next/
+viewer/next-env.d.ts
