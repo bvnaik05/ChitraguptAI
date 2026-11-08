@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChitraguptAI | Evidence timeline</title>
+<style>
+  body { margin: 3rem auto; padding: 0 1rem; max-width: 48rem; font: 1rem/1.6 system-ui; color: #172b2a; background: #f4f8f7; }
+  article { background: white; border: 1px solid #c7d9d4; border-radius: .6rem; margin: 1rem 0; padding: 1rem 1.25rem; }
+  h2 { margin-top: 0; }
+  a { color: #006052; }
+</style>
+<h1>ChitraguptAI evidence timeline</h1>
+<p id="status" role="status">Loading annotation</p>
+<main></main>
+<script type="module">
+  const status = document.querySelector("#status");
+  const main = document.querySelector("main");
+  let previous = "";
+
+  function append(parent, tag, text) {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    parent.append(element);
+    return element;
+  }
+
+  async function refresh() {
+    try {
+      const files = await Promise.all(["sources.json", "proviso-timeline.json"].map(async (file) => {
+        const response = await fetch(file, { cache: "no-store" });
+        if (!response.ok) throw new Error(file);
+        return response.text();
+      }));
+      const snapshot = JSON.stringify(files);
+      if (snapshot !== previous) {
+        const [manifest, timeline] = files.map((file) => JSON.parse(file));
+        const content = document.createDocumentFragment();
+        append(content, "h2", timeline.provision);
+        append(content, "p", timeline.scope);
+        for (const entry of timeline.entries) {
+          const edition = manifest.editions.find(({ id }) => id === entry.edition_id);
+          const card = append(content, "article", "");
+          append(card, "h3", `${edition.id.slice(-4)} | ${entry.change}`);
+          append(card, "p", `Notified ${edition.notification_date}`);
+          if (entry.gazette_publication_date) {
+            append(card, "p", `Gazette publication ${entry.gazette_publication_date}`);
+          }
+          if (entry.academic_applicability) append(card, "p", entry.academic_applicability);
+          append(card, "p", entry.summary);
+          const url = new URL(edition.source_url);
+          if (entry.pdf_page) url.hash = `page=${entry.pdf_page}`;
+          const link = append(card, "a", entry.locator);
+          link.href = url.href;
+        }
+        main.replaceChildren(content);
+        previous = snapshot;
+      }
+      status.textContent = "Watching local evidence files every 3 seconds.";
+    } catch {
+      status.textContent = "Could not load the current evidence files. Retrying in 3 seconds.";
+    }
+    setTimeout(refresh, 3000);
+  }
+
+  refresh();
+</script>

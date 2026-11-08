@@ -1,0 +1,38 @@
+{
+  "provision_id": "ugc-odl-online-3-a-i-proviso-1",
+  "provision": "Regulation 3(A)(i), first proviso",
+  "scope": "Open and distance learning eligibility for higher educational institutions",
+  "entries": [
+    {
+      "edition_id": "ugc-odl-online-2020",
+      "change": "original",
+      "locator": "Regulation 3(A)(i), first proviso",
+      "pdf_page": 59,
+      "academic_applicability": "2020-2021 only, covering the July 2020 and January 2021 starts.",
+      "summary": "The NAAC accreditation and NIRF ranking requirements were to be reviewed for subsequent sessions."
+    },
+    {
+      "edition_id": "ugc-odl-online-2021",
+      "change": "replacement",
+      "locator": "Section 2, UGC Compendium page 550",
+      "academic_applicability": "2021-2022 through 2023-2024.",
+      "summary": "The amendment extended the requirements for three academic years and called for review from the July 2024 session."
+    },
+    {
+      "edition_id": "ugc-odl-online-2022",
+      "change": "no replacement",
+      "locator": "Sections 2 and 3, UGC Compendium page 563",
+      "academic_applicability": null,
+      "summary": "The amendment addresses regulations 4 and 14, so it does not create a revision of this proviso."
+    },
+    {
+      "edition_id": "ugc-odl-online-2024",
+      "change": "replacement",
+      "locator": "Section 2(I)",
+      "pdf_page": 2,
+      "gazette_publication_date": "2024-05-03",
+      "academic_applicability": "Sessions beginning July-August 2024 onward, unless UGC notifies otherwise.",
+      "summary": "The amendment replaces the earlier review language with continued validity subject to further notice."
+    }
+  ]
+}
