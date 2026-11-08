@@ -6,17 +6,17 @@ from typing import Annotated, Literal
 
 import pypdfium2 as pdfium
 from fastapi import FastAPI, HTTPException, Path, Query
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
+from psycopg import OperationalError
 from pydantic import BaseModel, ConfigDict, Field
-
 
 from corpus.answer import Answer, answer_question
 from corpus.catalog import artifact_directory, connect
-from corpus.extract import MAX_PAGES
+from corpus.extract import MAX_PAGES, NativeEvidenceUnavailable
 from corpus.import_source import EDITION_ID
+from corpus.ranked_search import ranked_search
 from corpus.review import notification_evidence
 from corpus.search import lookup_identifier
-from corpus.ranked_search import ranked_search
 
 
 app = FastAPI(title="ChitraguptAI intake")
@@ -32,6 +32,11 @@ class Question(BaseModel):
     edition_id: str = Field(default=EDITION_ID, min_length=1, max_length=100)
 
 
+@app.exception_handler(OperationalError)
+def catalog_unavailable(_request, _error):
+    return JSONResponse({"detail": "The catalog is unavailable."}, status_code=503)
+
+
 @app.post("/answer")
 def answer(request: Question) -> Answer:
     return answer_question(request.question, request.edition_id)
@@ -39,8 +44,11 @@ def answer(request: Question) -> Answer:
 
 @app.get("/search/identifier")
 def find_identifier(q: SearchQuery):
-    with connect() as connection:
-        return lookup_identifier(connection, q)
+    try:
+        with connect() as connection:
+            return lookup_identifier(connection, q)
+    except NativeEvidenceUnavailable as error:
+        raise HTTPException(503, "The notification evidence is unavailable.") from error
 
 
 @app.get("/search")
@@ -80,7 +88,10 @@ def list_extractions(checksum: Checksum):
         ).fetchall()
     for run in runs:
         if run["evidence"] is None:
-            run["evidence"] = notification_evidence(run)
+            try:
+                run["evidence"] = notification_evidence(run)
+            except NativeEvidenceUnavailable as error:
+                run["evidence_error"] = str(error)
     return runs
 
 

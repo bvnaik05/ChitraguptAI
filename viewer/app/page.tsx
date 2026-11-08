@@ -17,6 +17,7 @@ type Run = {
   decision: "accepted" | "rejected" | null;
   reviewer: string | null;
   evidence: { value: string; page: number } | null;
+  evidence_error?: string;
 };
 
 const labels = {
@@ -87,6 +88,7 @@ export default async function Intake({
                 <h3>{run.method === "native" ? "Native text" : "OCR and layout"} <span>{labels[run.status]}</span></h3>
                 <p className="secondary">{run.parser_version}</p>
                 {run.detail && <p>{run.detail}</p>}
+                {run.evidence_error && <p>{run.evidence_error}</p>}
                 {run.evidence && (
                   <>
                     <p className="secondary">Proposed notification number</p>

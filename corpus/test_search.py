@@ -3,7 +3,7 @@ from unittest.mock import Mock, patch
 
 from corpus.review import NotificationEvidence
 from corpus.search import lookup_identifier
-from corpus.search_index import page_passages
+from corpus.search_index import keyword_search, page_passages
 
 
 class IdentifierTest(unittest.TestCase):
@@ -26,6 +26,11 @@ class IdentifierTest(unittest.TestCase):
 
 
 class PassageTest(unittest.TestCase):
+    @patch("corpus.search_index.opensearch", return_value={"timed_out": False, "hits": {}})
+    def test_invalid_search_response_is_a_dependency_failure(self, _request):
+        with self.assertRaisesRegex(OSError, "invalid passages"):
+            keyword_search("question", 5)
+
     def test_passages_preserve_source_offsets_and_overlap(self):
         text = "प्रवेश distance learning " * 80
         pages = [{"page": 5, "text": ""}, {"page": 6, "text": text}]

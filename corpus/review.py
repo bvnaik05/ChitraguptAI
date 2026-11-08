@@ -1,12 +1,12 @@
 import argparse
-import json
 import re
 from uuid import UUID
 
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from corpus.catalog import artifact_directory, connect
+from corpus.catalog import connect
+from corpus.extract import read_native_snapshot
 from corpus.import_source import EDITION_ID
 
 
@@ -23,9 +23,8 @@ class NotificationEvidence(BaseModel):
 def notification_evidence(run):
     if run is None or run["method"] != "native" or run["status"] == "failed":
         return None
-    path = artifact_directory(run["sha256"]) / f"{run['id']}.json"
-    document = json.loads(path.read_text(encoding="utf-8"))
-    for page in document["pages"]:
+    _, pages = read_native_snapshot(run)
+    for page in pages:
         match = re.search(rf"\b{NUMBER_PATTERN}", page["text"])
         if match:
             return NotificationEvidence(

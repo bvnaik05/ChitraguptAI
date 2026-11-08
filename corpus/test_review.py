@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from uuid import uuid4
 
+from corpus.extract import NativeEvidenceUnavailable
 from corpus.review import notification_evidence
 
 
@@ -16,7 +17,7 @@ class NotificationEvidenceTest(unittest.TestCase):
         with TemporaryDirectory() as temporary:
             directory = Path(temporary)
             (directory / f"{run['id']}.json").write_text(json.dumps(document), encoding="utf-8")
-            with patch("corpus.review.artifact_directory", return_value=directory):
+            with patch("corpus.extract.artifact_directory", return_value=directory):
                 evidence = notification_evidence(run)
 
         self.assertEqual(evidence.page, 56)
@@ -25,3 +26,10 @@ class NotificationEvidenceTest(unittest.TestCase):
 
     def test_failed_run_has_no_proposal(self):
         self.assertIsNone(notification_evidence({"method": "native", "status": "failed"}))
+
+    def test_missing_extraction_has_a_visible_evidence_error(self):
+        run = {"id": uuid4(), "sha256": "a" * 64, "method": "native", "status": "ready"}
+        with TemporaryDirectory() as temporary:
+            with patch("corpus.extract.artifact_directory", return_value=Path(temporary)):
+                with self.assertRaises(NativeEvidenceUnavailable):
+                    notification_evidence(run)

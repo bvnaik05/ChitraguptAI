@@ -3,7 +3,8 @@ import json
 from hashlib import sha256
 from itertools import batched
 
-from corpus.catalog import artifact_directory, connect
+from corpus.catalog import connect
+from corpus.extract import read_native_snapshot
 from corpus.local_service import LocalServiceHTTPError, request_json
 from corpus.search import PUBLIC_CHECKSUM, page_url, public_native_run
 from corpus.search_models import embed_for_search, embedding_config
@@ -59,12 +60,15 @@ def _search(index, limit, query):
         "_source": list(MAPPING),
         "query": query,
     })
-    if response["timed_out"]:
-        raise TimeoutError("Passage search timed out.")
-    return [
-        {"id": hit["_id"], **hit["_source"], "page_url": page_url(hit["_source"]["page"])}
-        for hit in response["hits"]["hits"]
-    ]
+    try:
+        if response["timed_out"]:
+            raise TimeoutError("Passage search timed out.")
+        return [
+            {"id": hit["_id"], **hit["_source"], "page_url": page_url(hit["_source"]["page"])}
+            for hit in response["hits"]["hits"]
+        ]
+    except (KeyError, TypeError) as error:
+        raise OSError("The search index returned invalid passages.") from error
 
 
 def rebuild(with_vectors=False):
@@ -73,9 +77,8 @@ def rebuild(with_vectors=False):
     if run is None:
         raise ValueError("Extract native text from the public source before indexing.")
 
-    path = artifact_directory(PUBLIC_CHECKSUM) / f"{run['id']}.json"
-    data = path.read_bytes()
-    passages = list(page_passages(json.loads(data)["pages"]))
+    data, pages = read_native_snapshot(run)
+    passages = list(page_passages(pages))
     if not passages:
         raise ValueError("The public extraction has no searchable text.")
 
