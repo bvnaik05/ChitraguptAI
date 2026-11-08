@@ -1,0 +1,6 @@
+[
+  {"id":"external-audit","question":"How often must a recognised institution undergo a third party academic audit?","status":"supported","evidence":[{"page":79,"terms":["third party academic audit every five years"]}]},
+  {"id":"credit-effort","question":"What is the classroom and self-learning time equivalent to one credit?","status":"supported","evidence":[{"page":57,"terms":["15 hours of classroom teaching","30 hours including self-learning"]}]},
+  {"id":"later-proviso","question":"Which first proviso wording applies from July-August 2024 under the third amendment?","status":"evidence_gap","evidence":[]},
+  {"id":"unrelated","question":"How many moons orbit Neptune?","status":"evidence_gap","evidence":[]}
+]
