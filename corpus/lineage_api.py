@@ -8,6 +8,7 @@ from corpus.catalog import connect
 from corpus.import_source import MAX_BYTES
 from corpus.lineage import clause_history, reviewed_sources
 from corpus.lineage_catalog import PROVISIONS, SOURCES, source_path
+from corpus.lineage_impact import amendment_impact
 
 
 router = APIRouter(prefix="/lineage")
@@ -59,3 +60,14 @@ def source_snapshot(edition_id: PublicId, checksum: Checksum):
                  else f'attachment; filename="{edition_id}.html"',
                  "X-Content-Type-Options": "nosniff"},
     )
+
+
+@router.get("/editions/{edition_id}/impact")
+def impact(edition_id: PublicId):
+    if edition_id not in SOURCES:
+        raise HTTPException(404, "Public edition not found.")
+    try:
+        with connect() as connection:
+            return amendment_impact(connection, edition_id)
+    except UndefinedTable as error:
+        raise HTTPException(503, "The reviewed lineage catalog has not been initialized.") from error

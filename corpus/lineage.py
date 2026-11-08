@@ -27,7 +27,7 @@ def clause_history(connection, provision_id, academic_year=None):
         try:
             with connect_graph() as driver:
                 chain = graph_path(driver, provision_id, revisions[0]["id"])
-        except (KeyError, OSError, DriverError, Neo4jError):
+        except (OSError, DriverError, Neo4jError):
             gaps.append("The lineage graph is unavailable.")
         else:
             ids = [row["id"] for row in revisions]

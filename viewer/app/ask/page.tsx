@@ -41,7 +41,10 @@ export default async function Ask({
         <p className="eyebrow">ChitraguptAI / Public policy corpus</p>
         <h1>Ask the 2020 regulation</h1>
         <p>Find excerpts in the original UGC Open and Distance Learning and Online Programmes regulation.</p>
-        <a href="/">Intake review</a>
+        <nav className="lineage-links" aria-label="Policy tools">
+          <a href="/">Intake review</a>
+          <a href="/lineage">Regulation 3 lineage</a>
+        </nav>
       </header>
       <form className="policy-question" action="/ask">
         <label htmlFor="question">Question</label>

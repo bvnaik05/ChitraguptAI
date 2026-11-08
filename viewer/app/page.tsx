@@ -63,7 +63,10 @@ export default async function Intake({
         <p className="eyebrow">ChitraguptAI / Public policy corpus</p>
         <h1>Intake review</h1>
         <p>{selected.issuer} · {selected.notification_date}</p>
-        <a href="/ask">Ask about the 2020 regulation</a>
+        <nav className="lineage-links" aria-label="Policy tools">
+          <a href="/ask">Ask about the 2020 regulation</a>
+          <a href="/lineage">Regulation 3 lineage</a>
+        </nav>
       </header>
       <input id="compact" className="density" type="checkbox" />
       <label htmlFor="compact" className="density-label">Compact spacing</label>

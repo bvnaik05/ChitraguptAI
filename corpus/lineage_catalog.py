@@ -119,3 +119,4 @@ if __name__ == "__main__":
             connection.execute((CORPUS / schema).read_text(encoding="utf-8"))
         for edition_id in args.edition:
             print(import_edition(connection, edition_id))
+        connection.execute((CORPUS / "lineage-impact.sql").read_text(encoding="utf-8"))
