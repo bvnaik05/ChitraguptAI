@@ -20,11 +20,11 @@ def evaluate():
         passed = answer.status == case["status"] and found and bool(citations) == bool(case["evidence"])
         cases.append({
             "id": case["id"], "status": answer.status, "expected_status": case["status"],
-            "passed": passed, "pages": [item.page for item in answer.citations],
+            "passed": passed, "basis": answer.basis, "pages": [item.page for item in answer.citations],
             "seconds": round(perf_counter() - start, 3),
         })
     return {
-        "generator": GENERATOR_MODEL,
+        "configured_generator": GENERATOR_MODEL,
         "corpus_sha256": PUBLIC_CHECKSUM,
         "fixture_sha256": sha256(fixture).hexdigest(),
         "cases": cases,

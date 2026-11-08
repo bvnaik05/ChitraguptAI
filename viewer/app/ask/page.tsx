@@ -1,14 +1,14 @@
 import { readApi } from "../intake-api";
 
 type Answer = {
-  status: "supported" | "partial" | "evidence_gap" | "invalid_output" | "dependency_error";
+  status: "supported" | "excerpts" | "evidence_gap" | "invalid_output" | "dependency_error";
   detail: string;
   citations: { id: string; quote: string; sha256: string; page: number }[];
 };
 
 const labels = {
-  supported: "Answer excerpts",
-  partial: "Partial answer",
+  supported: "Verified answer",
+  excerpts: "Candidate excerpts",
   evidence_gap: "Evidence gap",
   invalid_output: "Citations could not be verified",
   dependency_error: "Answer unavailable",
@@ -28,7 +28,7 @@ export default async function Ask({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question }),
-      }, 115000);
+      }, 55000);
     } catch {
       answer = { status: "dependency_error", detail: "The policy API could not complete the request.", citations: [] };
     }
@@ -50,7 +50,7 @@ export default async function Ask({
         <label htmlFor="question">Question</label>
         <div>
           <input id="question" name="q" defaultValue={question} required maxLength={240}
-            placeholder="How often must institutions undergo an academic audit?" />
+            placeholder="How often is a third-party academic audit required?" />
           <button type="submit">Find evidence</button>
         </div>
       </form>

@@ -59,6 +59,22 @@ def indexed_pages(connection, metadata):
     raise OSError("No verified extraction matches the active index.")
 
 
+def reviewed_citation(page, start_text, end_text):
+    with connect() as connection:
+        run = public_native_run(connection)
+    if run is None:
+        raise OSError("The public native extraction is missing.")
+    _verify_public_source()
+    _, pages = read_native_snapshot(run)
+    if page > len(pages):
+        return None
+    text = pages[page - 1]["text"]
+    start = r"\s+".join(map(re.escape, start_text.split()))
+    end = r"\s+".join(map(re.escape, end_text.split()))
+    matches = list(re.finditer(start + r".{0,700}?" + end, text, re.DOTALL))
+    return _citation(page, text, *matches[0].span()) if len(matches) == 1 else None
+
+
 def evidence_packet(hits, pages):
     citations = {}
     for hit in hits[:PASSAGE_LIMIT]:

@@ -3,6 +3,7 @@ from io import BytesIO
 from typing import Annotated, Literal
 
 import pypdfium2 as pdfium
+from anyio import CapacityLimiter, Semaphore, WouldBlock, to_thread
 from fastapi import FastAPI, HTTPException, Path, Query
 from fastapi.responses import JSONResponse, Response
 from psycopg import OperationalError
@@ -22,6 +23,9 @@ app = FastAPI(title="ChitraguptAI intake")
 app.include_router(lineage_router)
 Checksum = Annotated[str, Path(pattern=r"^[0-9a-f]{64}$")]
 SearchQuery = Annotated[str, Query(min_length=1, max_length=240, pattern=r"\S")]
+ANSWER_CONCURRENCY = 2
+answer_slots = Semaphore(ANSWER_CONCURRENCY)
+answer_workers = CapacityLimiter(ANSWER_CONCURRENCY)
 
 
 class Question(BaseModel):
@@ -29,6 +33,7 @@ class Question(BaseModel):
 
     question: str = Field(min_length=1, max_length=240, pattern=r"\S")
     edition_id: str = Field(default=EDITION_ID, min_length=1, max_length=100)
+    academic_year: int | None = Field(default=None, ge=2020, le=2100, strict=True)
 
 
 @app.exception_handler(OperationalError)
@@ -37,8 +42,17 @@ def catalog_unavailable(_request, _error):
 
 
 @app.post("/answer")
-def answer(request: Question) -> Answer:
-    return answer_question(request.question, request.edition_id)
+async def answer(request: Question) -> Answer:
+    try:
+        answer_slots.acquire_nowait()
+    except WouldBlock:
+        return Answer(status="dependency_error", detail="The answer service is busy. Try again shortly.")
+    try:
+        return await to_thread.run_sync(
+            answer_question, request.question, request.edition_id, request.academic_year, limiter=answer_workers
+        )
+    finally:
+        answer_slots.release()
 
 
 @app.get("/search/identifier")

@@ -16,19 +16,20 @@ class AnswerTest(unittest.TestCase):
             page_url=f"/artifacts/{PUBLIC_CHECKSUM}/page?page=79",
         )
 
-    def test_uses_canonical_excerpt_for_supported_and_partial_answers(self):
-        for status in ("supported", "partial"):
-            answer = validate_selection(f'{{"status":"{status}","evidence_ids":[1]}}', {1: self.citation})
-            self.assertEqual(answer.status, status)
-            self.assertEqual(answer.citations, [self.citation])
+    def test_model_can_only_select_candidate_excerpts(self):
+        answer = validate_selection('{"status":"excerpts","evidence_ids":[1]}', {1: self.citation})
+        self.assertEqual(answer.status, "excerpts")
+        self.assertEqual(answer.citations, [self.citation])
 
     def test_rejects_unknown_duplicate_and_conflicting_citations(self):
         for output in (
             '{"status":"supported","evidence_ids":[2]}',
-            '{"status":"supported","evidence_ids":[1,1]}',
-            '{"status":"supported","evidence_ids":[]}',
+            '{"status":"supported","evidence_ids":[1]}',
+            '{"status":"excerpts","evidence_ids":[2]}',
+            '{"status":"excerpts","evidence_ids":[1,1]}',
+            '{"status":"excerpts","evidence_ids":[]}',
             '{"status":"evidence_gap","evidence_ids":[1]}',
-            '{"status":"supported","evidence_ids":[1],"claim":"Every year"}',
+            '{"status":"excerpts","evidence_ids":[1],"claim":"Every year"}',
         ):
             with self.subTest(output=output):
                 answer = validate_selection(output, {1: self.citation})
@@ -40,6 +41,8 @@ class AnswerTest(unittest.TestCase):
         for answer in (
             answer_question("What does the third amendment change?"),
             answer_question("What is the rule?", "ugc-odl-online-2024"),
+            answer_question("How often is a third-party academic audit required in 2024–2025?"),
+            answer_question("How often is a third-party academic audit required?", academic_year=2024),
         ):
             self.assertEqual(answer.status, "evidence_gap")
             self.assertEqual(answer.citations, [])
@@ -60,8 +63,30 @@ class AnswerTest(unittest.TestCase):
             OSError("Connection failed"),
             '{"status":"evidence_gap","evidence_ids":[]}',
         ]
-        self.assertEqual(answer_question("Question").status, "dependency_error")
-        self.assertEqual(answer_question("Question").status, "evidence_gap")
+        question = "When is an academic audit required?"
+        fallback = answer_question(question)
+        self.assertEqual(fallback.status, "excerpts")
+        self.assertEqual(fallback.citations, [self.citation])
+        self.assertEqual(answer_question(question).status, "evidence_gap")
+
+    @patch("corpus.answer.retrieve_evidence")
+    @patch("corpus.answer.reviewed_citation")
+    def test_reviewed_audit_question_uses_verified_evidence_without_model(self, cite, retrieve):
+        cite.return_value = self.citation
+        result = answer_question("How often is a third-party academic audit required?")
+        self.assertEqual(result.status, "supported")
+        self.assertEqual(result.citations, [self.citation])
+        self.assertEqual(cite.call_args.args[0], 79)
+        retrieve.assert_not_called()
+        cite.return_value = self.citation.model_copy(update={"quote": "Third party academic audit every year."})
+        self.assertEqual(answer_question("How often is a third-party academic audit required?").status, "evidence_gap")
+
+    @patch("corpus.answer.retrieve_evidence")
+    @patch("corpus.answer._generate")
+    def test_unrelated_excerpts_do_not_reach_the_model(self, generate, retrieve):
+        retrieve.return_value = [self.citation]
+        self.assertEqual(answer_question("How many moons orbit Neptune?").status, "evidence_gap")
+        generate.assert_not_called()
 
     @patch("corpus.answer.request_json")
     def test_reserved_chat_tokens_stay_inside_data(self, request):
