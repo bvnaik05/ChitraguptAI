@@ -1,1 +1,2 @@
 psycopg[binary]>=3.2,<4
+pypdfium2>=4.30,<6
