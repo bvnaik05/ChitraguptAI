@@ -15,12 +15,14 @@ def import_source():
     manifest = json.loads((ROOT / "corpus" / "sources.json").read_text(encoding="utf-8"))
     edition = next(edition for edition in manifest["editions"] if edition["id"] == EDITION_ID)
     source_url = edition["source_url"]
+    return save_pdf(fetch_source(source_url), source_url, ROOT / "artifacts" / EDITION_ID)
+
+
+def fetch_source(source_url):
     with urlopen(source_url, timeout=30) as response:
         if response.geturl() != source_url:
             raise ValueError("The source redirected away from the manifest URL.")
-        pdf = response.read(MAX_BYTES + 1)
-
-    return save_pdf(pdf, source_url, ROOT / "artifacts" / EDITION_ID)
+        return response.read(MAX_BYTES + 1)
 
 
 def save_pdf(pdf: bytes, source_url: str, directory: Path) -> Path:
@@ -29,16 +31,19 @@ def save_pdf(pdf: bytes, source_url: str, directory: Path) -> Path:
     # Envelope check only. The extraction step will validate the PDF structure.
     if not pdf.startswith(b"%PDF-") or not pdf.rstrip().endswith(b"%%EOF"):
         raise ValueError("The source is missing a PDF header or end marker.")
+    return save_artifact(pdf, source_url, directory, EDITION_ID, "pdf")
 
-    checksum = hashlib.sha256(pdf).hexdigest()
+
+def save_artifact(data, source_url, directory, edition_id, extension):
+    checksum = hashlib.sha256(data).hexdigest()
     version = directory / checksum
     directory.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=directory) as temporary:
         staged = Path(temporary) / "version"
         staged.mkdir()
-        (staged / "source.pdf").write_bytes(pdf)
+        (staged / f"source.{extension}").write_bytes(data)
         metadata = {
-            "edition_id": EDITION_ID,
+            "edition_id": edition_id,
             "source_url": source_url,
             "retrieved_at": datetime.now(timezone.utc).isoformat(),
             "sha256": checksum,

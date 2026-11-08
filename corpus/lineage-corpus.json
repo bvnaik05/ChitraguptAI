@@ -1,0 +1,102 @@
+{
+  "provisions": {
+    "ugc-odl-online-3-a-i-threshold": "Regulation 3(A)(i), ODL eligibility threshold",
+    "ugc-odl-online-3-a-i-proviso-1": "Regulation 3(A)(i), first proviso",
+    "ugc-odl-online-3-b-a-proviso-2": "Regulation 3(B)(a), second proviso",
+    "ugc-odl-online-3-b-b-ii-proviso-1": "Regulation 3(B)(b)(ii), first proviso"
+  },
+  "sources": {
+    "ugc-odl-online-2020": {
+      "sha256": "dfa47c40b697f9a7dd0d058529e648de4149d9cc5296fd24bf4560c49849e93c",
+      "format": "pdf",
+      "first_year": 2020,
+      "locator": "Regulation 3(A) and (B), PDF pages 59–61",
+      "gazette_date": "2020-09-04",
+      "revisions": [
+        {
+          "provision": "ugc-odl-online-3-a-i-threshold", "page": 59,
+          "locator": "Regulation 3(A)(i), eligibility threshold",
+          "start": "(i) shall be accredited", "end": "(at the time of application):"
+        },
+        {
+          "provision": "ugc-odl-online-3-a-i-proviso-1", "page": 59,
+          "locator": "Regulation 3(A)(i), first proviso",
+          "start": "Provided that the NAAC and NIRF Ranking requirements", "end": "and onwards:",
+          "end_year": 2021
+        },
+        {
+          "provision": "ugc-odl-online-3-b-a-proviso-2", "page": 60,
+          "locator": "Regulation 3(B)(a), second proviso",
+          "start": "Provided further that the NAAC and NIRF Ranking requirements", "end": "and onwards:",
+          "end_year": 2021
+        },
+        {
+          "provision": "ugc-odl-online-3-b-b-ii-proviso-1", "page": 61,
+          "locator": "Regulation 3(B)(b)(ii), first proviso",
+          "start": "Provided that the NAAC and NIRF Ranking requirements", "end": "and onwards:",
+          "end_year": 2021
+        }
+      ]
+    },
+    "ugc-odl-online-2021": {
+      "sha256": "a4c8c1424b379e8c80cc050a267e53c2642e5b9f1be7d5e07cc53175e5742dbe",
+      "format": "html",
+      "first_year": 2021,
+      "locator": "UGC Compendium viewer page 550, sections 2–4",
+      "revisions": [
+        {
+          "provision": "ugc-odl-online-3-a-i-proviso-1",
+          "locator": "Section 2, UGC Compendium viewer page 550",
+          "start": "2. In the University Grants Commission", "end": "onwards.”",
+          "previous_year": 2020, "end_year": 2024
+        },
+        {
+          "provision": "ugc-odl-online-3-b-a-proviso-2",
+          "locator": "Section 3, UGC Compendium viewer page 550",
+          "start": "3. In the said Principal Regulations", "end": "onwards.”",
+          "previous_year": 2020, "end_year": 2024
+        },
+        {
+          "provision": "ugc-odl-online-3-b-b-ii-proviso-1",
+          "locator": "Section 4, UGC Compendium viewer page 550",
+          "start": "4. In the said Principal Regulations", "end": "onwards.”",
+          "previous_year": 2020, "end_year": 2024
+        }
+      ]
+    },
+    "ugc-odl-online-2022": {
+      "sha256": "7dae00504f2e32489286af0a83526c7e59a72dc31733d1414e8a73cf7dbb784e",
+      "format": "html",
+      "first_year": 2022,
+      "locator": "UGC Compendium viewer page 563, sections 2–5",
+      "revisions": []
+    },
+    "ugc-odl-online-2024": {
+      "sha256": "916e2f8918a285b6e7b702fb4c9accdc164140a03dab2b9c4777fa8a4e5c314f",
+      "format": "pdf",
+      "first_year": 2024,
+      "locator": "Section 2, PDF pages 2–3",
+      "gazette_date": "2024-05-03",
+      "revisions": [
+        {
+          "provision": "ugc-odl-online-3-a-i-proviso-1", "page": 2,
+          "locator": "Section 2(I)",
+          "start": "I. in clause (A)", "end": "unless notified otherwise:”",
+          "previous_year": 2021
+        },
+        {
+          "provision": "ugc-odl-online-3-b-a-proviso-2", "page": 2,
+          "locator": "Section 2(II)(i)",
+          "start": "(i) in sub-clause (a), for the second proviso", "end": "unless notified otherwise:”",
+          "previous_year": 2021
+        },
+        {
+          "provision": "ugc-odl-online-3-b-b-ii-proviso-1", "page": 3,
+          "locator": "Section 2(II)(ii)",
+          "start": "(ii) in sub-clause (b), in item (ii)", "end": "unless notified otherwise:”",
+          "previous_year": 2021
+        }
+      ]
+    }
+  }
+}

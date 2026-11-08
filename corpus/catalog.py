@@ -36,7 +36,10 @@ def register(connection, checksum: str):
         or metadata["source_url"] != edition["source_url"]
     ):
         raise ValueError("The source metadata does not match its edition or version.")
+    register_artifact(connection, manifest, edition, metadata)
 
+
+def register_artifact(connection, manifest, edition, metadata):
     with connection.transaction():
         connection.execute(
             "INSERT INTO instrument VALUES (%s, %s) ON CONFLICT DO NOTHING",
@@ -45,13 +48,13 @@ def register(connection, checksum: str):
         connection.execute(
             """INSERT INTO edition VALUES (%s, %s, %s, %s, %s)
                ON CONFLICT DO NOTHING""",
-            (EDITION_ID, manifest["instrument_id"], edition["kind"],
+            (edition["id"], manifest["instrument_id"], edition["kind"],
              edition["notification_date"], edition["notification_number"]),
         )
         connection.execute(
             """INSERT INTO source_artifact VALUES (%s, %s, %s, %s)
                ON CONFLICT DO NOTHING""",
-            (EDITION_ID, checksum, metadata["source_url"], metadata["retrieved_at"]),
+            (edition["id"], metadata["sha256"], metadata["source_url"], metadata["retrieved_at"]),
         )
 
 
