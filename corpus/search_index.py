@@ -42,14 +42,19 @@ def dense_search(query, limit, index=None):
     }})
 
 
-def dense_snapshot():
+def active_snapshot():
     mappings = opensearch(f"/{INDEX}/_mapping")
-    if len(mappings) == 1:
-        index, mapping = next(iter(mappings.items()))
-        metadata = mapping["mappings"].get("_meta", {})
-        if metadata.get("embedding_model") == embedding_config()[0]:
-            return index, metadata
-    raise OSError("Rebuild the search index with the selected embedding model.")
+    if len(mappings) != 1:
+        raise OSError("Expected one active public search index.")
+    index, mapping = next(iter(mappings.items()))
+    return index, mapping["mappings"].get("_meta", {})
+
+
+def dense_snapshot():
+    index, metadata = active_snapshot()
+    if metadata.get("embedding_model") != embedding_config()[0]:
+        raise OSError("Rebuild the search index with the selected embedding model.")
+    return index, metadata
 
 
 def _search(index, limit, query):
