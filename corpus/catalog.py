@@ -1,0 +1,65 @@
+import argparse
+import hashlib
+import json
+import os
+import re
+
+import psycopg
+from psycopg.rows import dict_row
+
+from corpus.import_source import EDITION_ID, ROOT
+
+
+def connect():
+    return psycopg.connect(os.environ["CHITRAGUPT_DATABASE_URL"], row_factory=dict_row)
+
+
+def artifact_directory(checksum: str):
+    if not re.fullmatch("[0-9a-f]{64}", checksum):
+        raise ValueError("Expected a SHA-256 checksum.")
+    return ROOT / "artifacts" / EDITION_ID / checksum
+
+
+def register(connection, checksum: str):
+    directory = artifact_directory(checksum)
+    pdf = (directory / "source.pdf").read_bytes()
+    if hashlib.sha256(pdf).hexdigest() != checksum:
+        raise ValueError("The source file checksum does not match its version.")
+
+    manifest = json.loads((ROOT / "corpus" / "sources.json").read_text(encoding="utf-8"))
+    edition = next(entry for entry in manifest["editions"] if entry["id"] == EDITION_ID)
+    metadata = json.loads((directory / "metadata.json").read_text(encoding="utf-8"))
+    if (
+        metadata["edition_id"] != EDITION_ID
+        or metadata["sha256"] != checksum
+        or metadata["file_version"] != checksum
+        or metadata["source_url"] != edition["source_url"]
+    ):
+        raise ValueError("The source metadata does not match its edition or version.")
+
+    with connection.transaction():
+        connection.execute(
+            "INSERT INTO instrument VALUES (%s, %s) ON CONFLICT DO NOTHING",
+            (manifest["instrument_id"], manifest["issuer"]),
+        )
+        connection.execute(
+            """INSERT INTO edition VALUES (%s, %s, %s, %s, %s)
+               ON CONFLICT DO NOTHING""",
+            (EDITION_ID, manifest["instrument_id"], edition["kind"],
+             edition["notification_date"], edition["notification_number"]),
+        )
+        connection.execute(
+            """INSERT INTO source_artifact VALUES (%s, %s, %s, %s)
+               ON CONFLICT DO NOTHING""",
+            (EDITION_ID, checksum, metadata["source_url"], metadata["retrieved_at"]),
+        )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Register a saved UGC source version.")
+    parser.add_argument("checksum")
+    args = parser.parse_args()
+    with connect() as connection:
+        connection.execute((ROOT / "corpus" / "catalog.sql").read_text(encoding="utf-8"))
+        register(connection, args.checksum)
+    print(f"Registered {EDITION_ID}/{args.checksum}")
