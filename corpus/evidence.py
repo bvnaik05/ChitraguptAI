@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from corpus.catalog import connect
 from corpus.extract import NativeEvidenceUnavailable, read_native_snapshot, read_source_pdf
 from corpus.search import PUBLIC_CHECKSUM, page_url, public_native_run, public_native_runs
-from corpus.search_index import active_snapshot, keyword_search
+from corpus.search_index import active_snapshot, keyword_search, passage_id
 
 
 PASSAGE_LIMIT = 4
@@ -78,19 +78,27 @@ def reviewed_citation(page, start_text, end_text):
 def evidence_packet(hits, pages):
     citations = {}
     for hit in hits[:PASSAGE_LIMIT]:
+        text = verified_passage(hit, pages)
         page = hit["page"]
         start, end = hit["start"], hit["end"]
-        text = pages.get(page, "")
-        if (
-            hit["sha256"] != PUBLIC_CHECKSUM
-            or not 0 <= start < end <= len(text)
-            or text[start:end] != hit["text"]
-        ):
-            raise OSError("The search index does not match the public source text.")
         for span_start, span_end in _sentence_spans(text, start, end):
             citation = _citation(page, text, span_start, span_end)
             citations[citation.id] = citation
     return list(citations.values())
+
+
+def verified_passage(hit, pages):
+    page, start, end = (hit[key] for key in ("page", "start", "end"))
+    if any(type(value) is not int for value in (page, start, end)):
+        raise OSError("The search index returned invalid passage offsets.")
+    text = pages.get(page, "")
+    if (
+        hit["sha256"] != PUBLIC_CHECKSUM
+        or not 0 <= start < end <= len(text)
+        or text[start:end] != hit["text"]
+    ):
+        raise OSError("The search index does not match the public source text.")
+    return text
 
 
 def _verify_public_source():
@@ -102,10 +110,8 @@ def _verify_public_source():
 
 def _citation(page, text, start, end):
     raw = text[start:end]
-    digest = sha256(raw.encode()).hexdigest()[:16]
-    key = f"{PUBLIC_CHECKSUM}:{page}:{start}:{end}:{digest}"
     return Citation(
-        id=key, sha256=PUBLIC_CHECKSUM, page=page, start=start, end=end,
+        id=passage_id(page, start, end, raw), sha256=PUBLIC_CHECKSUM, page=page, start=start, end=end,
         quote=" ".join(raw.split()), page_url=page_url(page),
     )
 

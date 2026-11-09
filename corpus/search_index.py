@@ -182,6 +182,11 @@ def _index_passages(index, passages):
         raise OSError("Some passages failed to index. The search alias was left in place.")
 
 
+def passage_id(page, start, end, text):
+    digest = sha256(text.encode()).hexdigest()[:16]
+    return f"{PUBLIC_CHECKSUM}:{page}:{start}:{end}:{digest}"
+
+
 def page_passages(pages):
     for page in pages:
         text = page["text"]
@@ -194,8 +199,7 @@ def page_passages(pages):
                     end = boundary
             passage = text[start:end]
             if passage.strip():
-                digest = sha256(passage.encode()).hexdigest()[:16]
-                yield f"{PUBLIC_CHECKSUM}:{page['page']}:{start}:{end}:{digest}", {
+                yield passage_id(page["page"], start, end, passage), {
                     "sha256": PUBLIC_CHECKSUM, "page": page["page"],
                     "start": start, "end": end, "text": passage,
                 }

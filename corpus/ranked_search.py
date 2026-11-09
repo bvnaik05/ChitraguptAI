@@ -1,6 +1,9 @@
 from concurrent.futures import ThreadPoolExecutor
 
-from corpus.search_index import dense_search, dense_snapshot, keyword_search
+from corpus.catalog import connect
+from corpus.evidence import indexed_pages, verified_passage
+from corpus.search import page_url
+from corpus.search_index import active_snapshot, dense_search, dense_snapshot, keyword_search, passage_id
 from corpus.search_models import rerank
 
 
@@ -10,15 +13,38 @@ RRF_K = 60
 
 
 def ranked_search(query, limit, stage):
+    index, metadata = active_snapshot() if stage == "bm25" else dense_snapshot()
     if stage == "bm25":
-        return keyword_search(query, limit)
-    if stage == "dense":
-        return dense_search(query, limit)
-    index, _ = dense_snapshot()
-    keyword, dense = parallel_search(query, index)
+        candidates = keyword_search(query, limit, index)
+    elif stage == "dense":
+        candidates = dense_search(query, limit, index)
+    else:
+        keyword, dense = parallel_search(query, index)
+        candidates = fuse(keyword, dense, max(limit, RERANK_SHORTLIST) if stage == "reranked" else limit)
+    passages = _public_passages(candidates, metadata)
     if stage == "reranked":
-        return rerank(query, fuse(keyword, dense, max(limit, RERANK_SHORTLIST)))[:limit]
-    return fuse(keyword, dense, limit)
+        return rerank(query, passages)[:limit]
+    return passages
+
+
+def _public_passages(candidates, metadata):
+    if not candidates:
+        return []
+    with connect(connect_timeout=3, options="-c statement_timeout=3000") as connection:
+        pages = {page["page"]: page["text"] for page in indexed_pages(connection, metadata)}
+    passages = []
+    for hit in candidates:
+        try:
+            verified_passage(hit, pages)
+            page, start, end, raw = (hit[key] for key in ("page", "start", "end", "text"))
+        except (KeyError, TypeError) as error:
+            raise OSError("The search index returned an invalid passage.") from error
+        checksum = hit["sha256"]
+        passages.append({
+            "id": passage_id(page, start, end, raw), "sha256": checksum, "page": page,
+            "start": start, "end": end, "text": raw, "page_url": page_url(page),
+        })
+    return passages
 
 
 def parallel_search(query, index):

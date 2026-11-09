@@ -2,10 +2,32 @@ import unittest
 from unittest.mock import Mock, patch
 
 from corpus.evaluate_search import _evaluate_case, score
-from corpus.ranked_search import fuse
+from corpus.ranked_search import fuse, ranked_search
+from corpus.search import PUBLIC_CHECKSUM
 
 
 class FusionTest(unittest.TestCase):
+    def test_projection_text_and_ids_are_checked_before_reranking(self):
+        candidate = {
+            "id": "private-id", "sha256": PUBLIC_CHECKSUM, "page": 1, "start": 0, "end": 6,
+            "text": "secret", "path": "/private/document.pdf",
+        }
+        with (
+            patch("corpus.ranked_search.dense_snapshot", return_value=("active", {})),
+            patch("corpus.ranked_search.parallel_search", return_value=([candidate], [])),
+            patch("corpus.ranked_search.connect"),
+            patch("corpus.ranked_search.indexed_pages", return_value=[{"page": 1, "text": "public"}]),
+            patch("corpus.ranked_search.rerank", side_effect=lambda _query, passages: passages) as rerank,
+        ):
+            with self.assertRaises(OSError):
+                ranked_search("public", 5, "reranked")
+            rerank.assert_not_called()
+            candidate["text"] = "public"
+            hits = ranked_search("public", 5, "reranked")
+            self.assertEqual(hits[0]["text"], "public")
+            self.assertTrue(hits[0]["id"].startswith(PUBLIC_CHECKSUM))
+            self.assertNotIn("path", hits[0])
+
     def test_fusion_promotes_shared_hits_and_keeps_unique_hits(self):
         keyword = [{"id": "keyword"}, {"id": "both"}]
         dense = [{"id": "dense"}, {"id": "both"}]
