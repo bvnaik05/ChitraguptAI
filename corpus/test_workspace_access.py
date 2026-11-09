@@ -51,14 +51,25 @@ class WorkspaceDatabaseTest(unittest.TestCase):
         self.assertEqual(denied.json(), self.client.get("/workspace/policies/missing", headers=reader).json())
         self.assertIn("body", self.client.get(path, headers=reviewer).json())
 
-        self.connection.execute("INSERT INTO workspace_grant VALUES (%s, 'reader')", (PRIVATE,))
+        grant = f"{path}/grants/reader"
+        comment = f"{path}/comments"
+        self.assertEqual(self.client.put(grant, headers=reader).status_code, 404)
+        self.assertEqual(self.client.post(comment, headers=reader, json={"body": "No access."}).status_code, 404)
+        self.assertEqual(self.client.put(grant, headers=reviewer).status_code, 200)
+        self.assertEqual(self.client.put(grant, headers=reviewer).status_code, 200)
         allowed = self.client.get(path, headers=reader)
         self.assertEqual(allowed.status_code, 200)
         self.assertEqual(allowed.headers["Cache-Control"], "no-store")
         self.assertFalse(allowed.json()["can_manage"])
+        self.assertEqual(allowed.json()["grants"], [])
         self.assertEqual(len(self.client.get("/workspace/policies", headers=reader).json()), 1)
+        self.assertEqual(self.client.delete(grant, headers=reader).status_code, 404)
+        self.assertEqual(self.client.post(comment, headers=reader, json={"body": "   "}).status_code, 422)
+        self.assertEqual(self.client.post(comment, headers=reader, json={"body": "  Reviewed. "}).status_code, 201)
+        self.assertEqual(self.client.get(path, headers=reviewer).json()["comments"][0]["body"], "Reviewed.")
 
-        self.connection.execute("DELETE FROM workspace_grant WHERE policy_id = %s", (PRIVATE,))
+        self.assertEqual(self.client.delete(grant, headers=reviewer).status_code, 200)
+        self.assertEqual(self.client.delete(grant, headers=reviewer).status_code, 200)
         self.assertEqual(self.client.get(path, headers=reader).status_code, 404)
         self.assertEqual(self.client.get("/workspace/policies", headers=reader).json(), [])
 

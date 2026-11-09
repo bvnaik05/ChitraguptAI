@@ -30,6 +30,16 @@ WHERE actor.expires_at > now()
        OR EXISTS (SELECT 1 FROM workspace_grant grant_row
                   WHERE grant_row.policy_id = policy.id AND grant_row.actor_id = actor.id));
 
+CREATE TABLE IF NOT EXISTS workspace_comment (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    policy_id text NOT NULL REFERENCES workspace_policy(id) ON DELETE CASCADE,
+    actor_id text NOT NULL REFERENCES workspace_actor(id),
+    body text NOT NULL CHECK (char_length(body) BETWEEN 1 AND 1000),
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS workspace_comment_policy_idx ON workspace_comment (policy_id, id DESC);
+
 INSERT INTO workspace_policy (id, title, department, body) VALUES (
     'synthetic-admissions-workspace',
     'Synthetic admissions working policy',

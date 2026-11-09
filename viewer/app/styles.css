@@ -32,6 +32,10 @@ img { display: block; width: 100%; background: white; border: 1px solid #cbd5cc;
 .policy-question input, .policy-question button { padding: 8px 12px; border: 1px solid #6c8179; border-radius: 4px; font: inherit; }
 .policy-question input { flex: 1 1 22rem; min-width: 0; background: white; color: #192725; }
 .policy-question button { background: #1b594b; color: white; cursor: pointer; }
+.policy-question textarea { padding: 8px 12px; border: 1px solid #6c8179; border-radius: 4px; font: inherit; resize: vertical; }
+.inline-action { padding: 0; }
+.inline-action div { align-items: center; justify-content: space-between; }
+.discussion-comment { white-space: pre-wrap; overflow-wrap: anywhere; }
 blockquote { margin: 0; padding-inline-start: 10px; border-inline-start: 2px solid #6c8179; }
 .lineage-page { padding-bottom: 68px; }
 .lineage-links { display: flex; flex-wrap: wrap; gap: 4px 20px; padding-top: 8px; }

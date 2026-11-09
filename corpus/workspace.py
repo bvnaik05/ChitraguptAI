@@ -36,12 +36,61 @@ def visible_policies(connection, actor_id):
 
 
 def visible_policy(connection, actor_id, policy_id):
-    return connection.execute(
+    record = connection.execute(
         """SELECT p.id, p.title, p.department, p.body, access.can_manage
            FROM workspace_policy_access access JOIN workspace_policy p ON p.id = access.policy_id
            WHERE access.actor_id = %s AND access.policy_id = %s""",
         (actor_id, policy_id),
     ).fetchone()
+    if record is None:
+        return None
+    record["comments"] = connection.execute(
+        """SELECT c.id, c.actor_id, c.body, c.created_at FROM workspace_comment c
+           JOIN workspace_policy_access access ON access.policy_id = c.policy_id
+           WHERE access.actor_id = %s AND access.policy_id = %s ORDER BY c.id DESC LIMIT 50""",
+        (actor_id, policy_id),
+    ).fetchall()
+    record["grants"] = connection.execute(
+        """SELECT g.actor_id FROM workspace_grant g
+           JOIN workspace_policy_access access ON access.policy_id = g.policy_id
+           WHERE access.actor_id = %s AND access.policy_id = %s AND access.can_manage ORDER BY g.actor_id""",
+        (actor_id, policy_id),
+    ).fetchall()
+    return record
+
+
+def add_comment(connection, actor_id, policy_id, body):
+    return connection.execute(
+        """INSERT INTO workspace_comment (policy_id, actor_id, body)
+           SELECT policy_id, actor_id, %s FROM workspace_policy_access
+           WHERE actor_id = %s AND policy_id = %s RETURNING id""",
+        (body, actor_id, policy_id),
+    ).fetchone() is not None
+
+
+def grant_policy(connection, actor_id, policy_id, recipient):
+    return connection.execute(
+        """INSERT INTO workspace_grant (policy_id, actor_id)
+           SELECT access.policy_id, recipient.id
+           FROM workspace_policy_access access JOIN workspace_actor recipient ON recipient.id = %s
+           WHERE access.actor_id = %s AND access.policy_id = %s AND access.can_manage
+           ON CONFLICT (policy_id, actor_id) DO UPDATE SET actor_id = EXCLUDED.actor_id
+           RETURNING policy_id""",
+        (recipient, actor_id, policy_id),
+    ).fetchone() is not None
+
+
+def revoke_policy(connection, actor_id, policy_id, recipient):
+    return connection.execute(
+        """WITH permitted AS (
+               SELECT policy_id FROM workspace_policy_access
+               WHERE actor_id = %s AND policy_id = %s AND can_manage
+           ), revoked AS (
+               DELETE FROM workspace_grant WHERE actor_id = %s
+               AND policy_id IN (SELECT policy_id FROM permitted)
+           ) SELECT policy_id FROM permitted""",
+        (actor_id, policy_id, recipient),
+    ).fetchone() is not None
 
 
 def issue_token(connection, actor_id, department, role):
