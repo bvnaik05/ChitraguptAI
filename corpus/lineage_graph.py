@@ -27,7 +27,7 @@ def rebuild_graph(connection, driver):
         dependencies = connection.execute(
             "SELECT policy_id, provision_id FROM lineage_demo_dependency ORDER BY policy_id, provision_id"
         ).fetchall()
-        with driver.session(database="neo4j") as session, session.begin_transaction(timeout=45) as tx:
+        with driver.session(database="neo4j") as session, session.begin_transaction(timeout=120) as tx:
             tx.run("MATCH (r:ChitraguptPublicRevision) DETACH DELETE r").consume()
             tx.run(
                 """UNWIND $rows AS row
