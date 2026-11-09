@@ -73,9 +73,9 @@ def clause_history(connection, provision_id, academic_year=None, *, verify_proje
     }
 
 
-def reviewed_sources(connection, academic_year=None):
+def reviewed_sources(connection, academic_year=None, *, editions=None):
     sources = {}
-    for row in catalog_sources(connection, expected_editions(academic_year)):
+    for row in catalog_sources(connection, expected_editions(academic_year) if editions is None else editions):
         edition = row["edition_id"]
         try:
             read_reviewed_source(edition)
@@ -87,8 +87,10 @@ def reviewed_sources(connection, academic_year=None):
 
 def catalog_sources(connection, editions):
     rows = connection.execute(
-        """SELECT s.*, e.notification_date, a.source_url
+        """SELECT s.*, e.notification_date, e.notification_number, e.kind, i.issuer,
+                  e.instrument_id, a.source_url, a.retrieved_at
            FROM lineage_source s JOIN edition e ON e.id = s.edition_id
+           JOIN instrument i ON i.id = e.instrument_id
            JOIN source_artifact a ON a.edition_id = s.edition_id AND a.sha256 = s.sha256
            WHERE s.edition_id = ANY(%s) ORDER BY e.notification_date""",
         (editions,),

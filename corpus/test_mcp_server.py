@@ -1,0 +1,32 @@
+import sys
+import unittest
+from unittest.mock import patch
+
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+from mcp.server.mcpserver.exceptions import ToolError
+
+from corpus.mcp_server import server
+
+
+class McpProtocolTest(unittest.IsolatedAsyncioTestCase):
+    async def test_stdio_discovers_typed_read_tools(self):
+        params = StdioServerParameters(command=sys.executable, args=["-m", "corpus.mcp_server"])
+        async with stdio_client(params) as (read, write), ClientSession(read, write) as client:
+            await client.initialize()
+            tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+            self.assertTrue({"search_documents", "get_document_metadata"} <= tools.keys())
+            self.assertTrue(all(tool.annotations.read_only_hint for tool in tools.values()))
+            self.assertEqual(tools["search_documents"].input_schema["properties"]["limit"]["maximum"], 20)
+
+    async def test_search_uses_the_same_api_and_enforces_input_limits(self):
+        with patch("corpus.mcp_server.request_json", return_value=[]) as request:
+            result = await server.call_tool("search_documents", {"query": "rules & audits"})
+            self.assertFalse(result.is_error)
+            self.assertEqual(result.structured_content["passages"], [])
+            request.assert_called_once_with(
+                8000, "/search?q=rules+%26+audits&limit=5&stage=bm25", "GET", None, timeout=25,
+            )
+            with self.assertRaises(ToolError):
+                await server.call_tool("search_documents", {"query": "audit", "limit": 21})
+            self.assertEqual(request.call_count, 1)

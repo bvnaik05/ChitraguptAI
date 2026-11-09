@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from corpus.answer import Answer, answer_question
 from corpus.catalog import connect
+from corpus.documents_api import router as documents_router
 from corpus.extract import MAX_PAGES, NativeEvidenceUnavailable, pdf_lock, read_source_pdf
 from corpus.import_source import EDITION_ID
 from corpus.investigation_api import router as investigation_router
@@ -23,6 +24,7 @@ from corpus.search import lookup_identifier
 app = FastAPI(title="ChitraguptAI intake")
 app.include_router(lineage_router)
 app.include_router(investigation_router)
+app.include_router(documents_router)
 Checksum = Annotated[str, Path(pattern=r"^[0-9a-f]{64}$")]
 SearchQuery = Annotated[str, Query(min_length=1, max_length=240, pattern=r"\S")]
 ANSWER_CONCURRENCY = 2
