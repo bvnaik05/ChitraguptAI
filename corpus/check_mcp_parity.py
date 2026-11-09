@@ -8,6 +8,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from corpus.local_service import request_json
+from corpus.mcp_server import API_PORT
 
 
 EDITION = "ugc-odl-online-2024"
@@ -16,7 +17,10 @@ QUESTION = "How often must recognized institutions undergo a third-party academi
 
 
 async def check_parity():
-    params = StdioServerParameters(command=sys.executable, args=["-m", "corpus.mcp_server"])
+    params = StdioServerParameters(
+        command=sys.executable, args=["-m", "corpus.mcp_server"],
+        env={"CHITRAGUPT_MCP_API_PORT": str(API_PORT)},
+    )
     async with asyncio.timeout(180), stdio_client(params) as (read, write), ClientSession(read, write) as client:
         await client.initialize()
         checks = {}
@@ -75,7 +79,9 @@ async def _match(client, tool, arguments, path, *, method="GET", field=None):
     result = await client.call_tool(tool, arguments)
     if result.is_error or result.structured_content is None:
         raise RuntimeError(f"{tool} did not return a successful result.")
-    expected = await to_thread.run_sync(request_json, 8000, path, method, arguments if method == "POST" else None, 40)
+    expected = await to_thread.run_sync(
+        request_json, API_PORT, path, method, arguments if method == "POST" else None, 40,
+    )
     actual = result.structured_content if field is None else result.structured_content[field]
     if actual != expected:
         raise RuntimeError(f"{tool} did not match the browser API payload.")

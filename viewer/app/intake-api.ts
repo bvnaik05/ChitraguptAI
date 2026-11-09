@@ -4,8 +4,12 @@ export class PolicyApiError extends Error {
   }
 }
 
+export function apiOrigin() {
+  return process.env.CHITRAGUPT_API_ORIGIN ?? "http://127.0.0.1:8000";
+}
+
 export async function readApi<T>(path: string, init: RequestInit = {}, timeout = 20000): Promise<T> {
-  const response = await fetch("http://127.0.0.1:8000" + path, {
+  const response = await fetch(apiOrigin() + path, {
     ...init,
     cache: "no-store",
     signal: AbortSignal.timeout(timeout),

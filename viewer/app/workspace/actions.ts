@@ -13,13 +13,16 @@ export async function signIn(form: FormData) {
     redirect("/workspace?notice=signin");
   }
   (await cookies()).set(WORKSPACE_COOKIE, token, {
-    httpOnly: true, sameSite: "strict", path: "/workspace", maxAge: 8 * 60 * 60,
+    httpOnly: true, secure: process.env.CHITRAGUPT_SECURE_COOKIE === "1",
+    sameSite: "strict", path: "/workspace", maxAge: 8 * 60 * 60,
   });
   redirect("/workspace");
 }
 
 export async function signOut() {
-  (await cookies()).set(WORKSPACE_COOKIE, "", { path: "/workspace", maxAge: 0 });
+  (await cookies()).set(WORKSPACE_COOKIE, "", {
+    secure: process.env.CHITRAGUPT_SECURE_COOKIE === "1", path: "/workspace", maxAge: 0,
+  });
   redirect("/workspace");
 }
 

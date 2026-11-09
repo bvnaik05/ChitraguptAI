@@ -16,13 +16,17 @@ from corpus.extract import MAX_PAGES, NativeEvidenceUnavailable, pdf_lock, read_
 from corpus.import_source import EDITION_ID
 from corpus.investigation_api import router as investigation_router
 from corpus.lineage_api import router as lineage_router
+from corpus.pilot_health import router as health_router
+from corpus.pilot_tracing import lifespan, trace_request
 from corpus.ranked_search import ranked_search
 from corpus.review import notification_evidence
 from corpus.search import PUBLIC_CHECKSUM, lookup_identifier
 from corpus.workspace_api import router as workspace_router
 
 
-app = FastAPI(title="ChitraguptAI intake")
+app = FastAPI(title="ChitraguptAI intake", lifespan=lifespan)
+app.middleware("http")(trace_request)
+app.include_router(health_router)
 app.include_router(lineage_router)
 app.include_router(investigation_router)
 app.include_router(documents_router)

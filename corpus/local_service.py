@@ -9,14 +9,14 @@ class LocalServiceHTTPError(OSError):
         self.status = status
 
 
-def request_json(port, path, method="GET", body=None, timeout=20):
+def request_json(port, path, method="GET", body=None, timeout=20, *, host="127.0.0.1"):
     data, content_type = None, "application/json"
     if isinstance(body, bytes):
         data, content_type = body, "application/x-ndjson"
     elif body is not None:
         data = json.dumps(body).encode()
 
-    with closing(HTTPConnection("127.0.0.1", port, timeout=timeout)) as connection:
+    with closing(HTTPConnection(host, port, timeout=timeout)) as connection:
         try:
             connection.request(method, path, data, {"Content-Type": content_type})
             with connection.getresponse() as response:

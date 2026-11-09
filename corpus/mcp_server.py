@@ -1,3 +1,4 @@
+import os
 from typing import Annotated, Literal
 from urllib.parse import quote, urlencode
 
@@ -16,9 +17,10 @@ from corpus.lineage_api import DocumentLineage
 from corpus.local_service import LocalServiceHTTPError, request_json
 
 
+API_PORT = int(os.environ.get("CHITRAGUPT_MCP_API_PORT", "8000"))
 server = MCPServer(
     "ChitraguptAI",
-    instructions="Read reviewed public UGC policy. Resolve source paths against http://127.0.0.1:8000.",
+    instructions=f"Read reviewed public UGC policy. Resolve source paths against http://127.0.0.1:{API_PORT}.",
 )
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
 Query = Annotated[str, Field(strict=True, min_length=1, max_length=240, pattern=r"\S")]
@@ -104,7 +106,7 @@ def _validated(model, data):
 
 def _read_public_api(path, method="GET", body=None, timeout=25):
     try:
-        return request_json(8000, path, method, body, timeout=timeout)
+        return request_json(API_PORT, path, method, body, timeout=timeout)
     except LocalServiceHTTPError as error:
         if error.status == 404:
             raise ToolError("Public evidence not found.") from None

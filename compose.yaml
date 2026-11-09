@@ -1,0 +1,160 @@
+name: chitragupt-pilot
+
+x-projections: &projections
+  CHITRAGUPT_SEARCH_HOST: search
+  CHITRAGUPT_GRAPH_URI: bolt://graph:7687
+  CHITRAGUPT_GRAPH_PASSWORD: ${PILOT_GRAPH_PASSWORD:?Set PILOT_GRAPH_PASSWORD}
+
+services:
+  db:
+    image: postgres:18.3-bookworm@sha256:80630f83606d8db77d30b3851b16a9f78be2d0d4dda6f7b82a1fdca5ebe3acba
+    environment:
+      POSTGRES_USER: pilot
+      POSTGRES_DB: pilot
+      POSTGRES_PASSWORD: ${PILOT_DB_PASSWORD:?Set PILOT_DB_PASSWORD}
+    volumes:
+      - catalog:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "pilot", "-d", "pilot"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  graph:
+    image: neo4j:5.26.19-community@sha256:a75003730d84a6d885ec47fee0cc62d5d59626199d0884286bb535921f68a011
+    environment:
+      NEO4J_AUTH: neo4j/${PILOT_GRAPH_PASSWORD:?Set PILOT_GRAPH_PASSWORD}
+      NEO4J_dbms_usage__report_enabled: "false"
+      NEO4J_server_memory_heap_initial__size: 256m
+      NEO4J_server_memory_heap_max__size: 256m
+      NEO4J_server_memory_pagecache_size: 128m
+    volumes:
+      - graph:/data
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -a bolt://127.0.0.1:7687 -u neo4j -p \"$${NEO4J_AUTH#neo4j/}\" 'RETURN 1' > /dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 120s
+    restart: unless-stopped
+
+  search:
+    image: opensearchproject/opensearch:2.19.4@sha256:9e0b3b3b6805811bd63d9b9503ffe34a58ba33d03cc346000e318c6ff5c05bd9
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+    volumes:
+      - search:/usr/share/opensearch/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=3s"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+    restart: unless-stopped
+
+  kafka:
+    image: apache/kafka:4.1.2@sha256:5cc2a2fd93fa2687b44015eee04fb2c3edd9e526bd64bf8bec5ff1e268772e0e
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx256m
+    volumes:
+      - kafka:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:9092", "--list"]
+      interval: 10s
+      timeout: 8s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  seed:
+    image: chitragupt-pilot-api:local
+    build:
+      context: .
+      dockerfile: deploy/api.Dockerfile
+    environment:
+      <<: *projections
+      CHITRAGUPT_DATABASE_URL: postgresql://pilot:${PILOT_DB_PASSWORD:?Set PILOT_DB_PASSWORD}@db/pilot
+      CHITRAGUPT_PILOT_API_PASSWORD: ${PILOT_API_PASSWORD:?Set PILOT_API_PASSWORD}
+      CHITRAGUPT_KAFKA_BROKER: kafka:9092
+    depends_on:
+      db:
+        condition: service_healthy
+      graph:
+        condition: service_healthy
+      search:
+        condition: service_healthy
+    volumes:
+      - artifacts:/app/artifacts
+    networks: [default, bootstrap]
+    command:
+      - sh
+      - -ec
+      - |
+        python -m corpus.pilot_seed
+        python -m corpus.lineage_graph
+        python -m corpus.search_index
+
+  api:
+    image: chitragupt-pilot-api:local
+    pull_policy: never
+    environment:
+      <<: *projections
+      CHITRAGUPT_DATABASE_URL: postgresql://pilot_api:${PILOT_API_PASSWORD:?Set PILOT_API_PASSWORD}@db/pilot?connect_timeout=3
+      CHITRAGUPT_TRACE_STDOUT: "1"
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    volumes:
+      - artifacts:/app/artifacts:ro
+    networks: [default, web]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from corpus.local_service import request_json; request_json(8000, '/health/ready', timeout=5)"]
+      interval: 10s
+      timeout: 6s
+      retries: 6
+    logging:
+      options:
+        max-size: 10m
+        max-file: "3"
+    restart: unless-stopped
+
+  viewer:
+    image: chitragupt-pilot-viewer:local
+    build: ./viewer
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      CHITRAGUPT_API_ORIGIN: http://api:8000
+      CHITRAGUPT_SECURE_COOKIE: ${PILOT_SECURE_COOKIE:-1}
+    ports:
+      - "127.0.0.1:${PILOT_WEB_PORT:-3001}:3000"
+    networks: [web]
+    restart: unless-stopped
+
+volumes:
+  catalog:
+  artifacts:
+  graph:
+  search:
+  kafka:
+
+networks:
+  default:
+    internal: true
+  bootstrap:
+  web:

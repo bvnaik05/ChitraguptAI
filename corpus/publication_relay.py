@@ -7,7 +7,7 @@ from confluent_kafka import KafkaException, Producer
 from corpus.catalog import connect
 
 
-BROKER = "127.0.0.1:9092"
+BROKER = os.environ.get("CHITRAGUPT_KAFKA_BROKER", "127.0.0.1:9092")
 
 
 def publication_topic() -> str:

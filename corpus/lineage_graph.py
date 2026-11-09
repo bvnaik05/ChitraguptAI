@@ -8,7 +8,7 @@ def connect_graph():
     if not password:
         raise OSError("The local lineage graph is not configured.")
     return GraphDatabase.driver(
-        "bolt://127.0.0.1:7687",
+        os.environ.get("CHITRAGUPT_GRAPH_URI", "bolt://127.0.0.1:7687"),
         auth=("neo4j", password),
         connection_timeout=3,
         connection_acquisition_timeout=5,

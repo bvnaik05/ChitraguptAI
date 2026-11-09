@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 from hashlib import sha256
 from itertools import batched
 
@@ -209,7 +210,8 @@ def page_passages(pages):
 
 
 def opensearch(path, method="GET", body=None, timeout=20):
-    return request_json(9200, path, method, body, timeout=timeout)
+    host = os.environ.get("CHITRAGUPT_SEARCH_HOST", "127.0.0.1")
+    return request_json(9200, path, method, body, timeout=timeout, host=host)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,7 @@
+*
+!corpus/
+!corpus/*.py
+!corpus/*.sql
+!corpus/*.json
+!deploy/
+!deploy/requirements.lock
