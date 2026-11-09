@@ -21,6 +21,11 @@ img { display: block; width: 100%; background: white; border: 1px solid #cbd5cc;
 .density { z-index: 2; }
 .density:checked ~ .workspace { gap: 16px; }
 .density:checked ~ .workspace .runs li { padding-block: 7px; }
+.density:checked ~ .workbench-content .runs li { padding-block: 7px; }
+.workbench { padding-bottom: 68px; }
+.workspace-translation { padding-block: 12px; }
+.workspace-translation summary { cursor: pointer; }
+.document-pdf { display: block; width: 100%; min-height: 360px; border: 1px solid #cbd5cc; }
 .policy-question { display: grid; gap: 6px; padding-block: 20px 8px; }
 .policy-question label { font-weight: 650; }
 .policy-question div { display: flex; flex-wrap: wrap; gap: 8px; }

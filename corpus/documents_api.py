@@ -31,18 +31,33 @@ class ReviewedSource(BaseModel):
 
 class DocumentMetadata(ReviewedSource):
     first_academic_year: int
+    source_format: Literal["pdf", "html"]
     review_status: Literal["reviewed"] = "reviewed"
+
+
+@router.get("")
+def documents() -> list[DocumentMetadata]:
+    return _metadata_for(list(SOURCES))
 
 
 @router.get("/{edition_id}")
 def document_metadata(edition_id: DocumentId) -> DocumentMetadata:
     if edition_id not in SOURCES:
         raise HTTPException(404, "Public document not found.")
+    sources = _metadata_for([edition_id])
+    if not sources:
+        raise HTTPException(404, "Public document not found.")
+    return sources[0]
+
+
+def _metadata_for(editions):
     try:
         with connect(connect_timeout=3, options="-c statement_timeout=3000") as connection:
-            source = reviewed_sources(connection, editions=[edition_id]).get(edition_id)
+            sources = reviewed_sources(connection, editions=editions)
     except UndefinedTable as error:
         raise HTTPException(503, "The reviewed catalog has not been initialized.") from error
-    if source is None:
-        raise HTTPException(404, "Public document not found.")
-    return DocumentMetadata(**source, first_academic_year=SOURCES[edition_id]["first_year"])
+    return [
+        DocumentMetadata(**source, first_academic_year=SOURCES[edition]["first_year"],
+                         source_format=SOURCES[edition]["format"])
+        for edition, source in sources.items()
+    ]

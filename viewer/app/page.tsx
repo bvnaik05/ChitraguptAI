@@ -62,6 +62,7 @@ export default async function Intake({
         <h1>Intake review</h1>
         <p>{selected.issuer} · {selected.notification_date}</p>
         <nav className="lineage-links" aria-label="Policy tools">
+          <a href="/documents">Document catalog</a>
           <a href="/ask">Ask about the 2020 regulation</a>
           <a href="/lineage">Regulation 3 lineage</a>
           <a href="/investigate">Investigate a policy change</a>
