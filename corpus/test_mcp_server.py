@@ -15,7 +15,7 @@ class McpProtocolTest(unittest.IsolatedAsyncioTestCase):
         async with stdio_client(params) as (read, write), ClientSession(read, write) as client:
             await client.initialize()
             tools = {tool.name: tool for tool in (await client.list_tools()).tools}
-            self.assertTrue({"search_documents", "get_document_metadata"} <= tools.keys())
+            self.assertTrue({"search_documents", "get_document_metadata", "get_document_lineage"} <= tools.keys())
             self.assertTrue(all(tool.annotations.read_only_hint for tool in tools.values()))
             self.assertEqual(tools["search_documents"].input_schema["properties"]["limit"]["maximum"], 20)
 
@@ -30,3 +30,15 @@ class McpProtocolTest(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ToolError):
                 await server.call_tool("search_documents", {"query": "audit", "limit": 21})
             self.assertEqual(request.call_count, 1)
+
+    async def test_lineage_preserves_the_api_evidence_gap(self):
+        gap = {
+            "status": "evidence_gap", "edition_id": "ugc-odl-online-2024", "source": None,
+            "changes": [], "gaps": ["A reviewed source is unavailable."],
+        }
+        with patch("corpus.mcp_server.request_json", return_value=gap) as request:
+            result = await server.call_tool("get_document_lineage", {"edition_id": gap["edition_id"]})
+        self.assertEqual(result.structured_content, gap)
+        request.assert_called_once_with(
+            8000, "/lineage/editions/ugc-odl-online-2024/impact", "GET", None, timeout=25,
+        )

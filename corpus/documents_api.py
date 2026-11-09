@@ -14,7 +14,7 @@ router = APIRouter(prefix="/documents")
 DocumentId = Annotated[str, Path(min_length=1, max_length=80)]
 
 
-class DocumentMetadata(BaseModel):
+class ReviewedSource(BaseModel):
     edition_id: str
     instrument_id: str
     kind: Literal["principal", "amendment"]
@@ -22,12 +22,15 @@ class DocumentMetadata(BaseModel):
     notification_number: str
     notification_date: date
     gazette_date: date | None
-    first_academic_year: int
     sha256: str
     locator: str
     source_url: str
     snapshot_url: str
     retrieved_at: datetime
+
+
+class DocumentMetadata(ReviewedSource):
+    first_academic_year: int
     review_status: Literal["reviewed"] = "reviewed"
 
 

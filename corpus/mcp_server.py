@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from corpus.documents_api import DocumentMetadata
 from corpus.import_source import EDITION_ID
+from corpus.lineage_api import DocumentLineage
 from corpus.local_service import LocalServiceHTTPError, request_json
 
 
@@ -54,6 +55,14 @@ async def get_document_metadata(edition_id: EditionId) -> DocumentMetadata:
     """Read the provenance, scope, and pinned source for a reviewed public edition."""
     data = await to_thread.run_sync(_read_public_api, f"/documents/{quote(edition_id, safe='')}")
     return _validated(DocumentMetadata, data)
+
+
+@server.tool(annotations=READ_ONLY)
+async def get_document_lineage(edition_id: EditionId) -> DocumentLineage:
+    """Read verified amendment links and known evidence gaps for a public edition."""
+    edition = quote(edition_id, safe="")
+    data = await to_thread.run_sync(_read_public_api, f"/lineage/editions/{edition}/impact")
+    return _validated(DocumentLineage, data)
 
 
 def _validated(model, data):

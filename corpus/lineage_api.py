@@ -1,9 +1,11 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Path, Query, Response
 from psycopg.errors import UndefinedTable
+from pydantic import BaseModel
 
 from corpus.catalog import connect
+from corpus.documents_api import ReviewedSource
 from corpus.lineage import catalog_sources, clause_history
 from corpus.lineage_catalog import PROVISIONS, SOURCES, read_reviewed_source
 from corpus.lineage_impact import amendment_impact
@@ -13,6 +15,40 @@ router = APIRouter(prefix="/lineage")
 PublicId = Annotated[str, Path(min_length=1, max_length=80)]
 AcademicYear = Annotated[int, Query(ge=2020, le=2100)]
 Checksum = Annotated[str, Path(pattern=r"^[0-9a-f]{64}$")]
+
+
+class AmendmentEvidence(BaseModel):
+    id: str
+    page: int | None
+    start: int
+    end: int
+    locator: str
+    quote: str
+
+
+class DemoDependency(BaseModel):
+    policy_id: str
+    policy: str
+    provision_id: str
+    evidence: str
+
+
+class AmendmentLink(BaseModel):
+    type: Literal["AMENDS"] = "AMENDS"
+    provision_id: str
+    provision: str
+    revision_id: str
+    predecessor_id: str
+    evidence: AmendmentEvidence
+    dependents: list[DemoDependency]
+
+
+class DocumentLineage(BaseModel):
+    status: Literal["supported", "evidence_gap"]
+    edition_id: str
+    source: ReviewedSource | None
+    changes: list[AmendmentLink]
+    gaps: list[str]
 
 
 @router.get("/provisions")
@@ -59,7 +95,7 @@ def source_snapshot(edition_id: PublicId, checksum: Checksum):
     )
 
 
-@router.get("/editions/{edition_id}/impact")
+@router.get("/editions/{edition_id}/impact", response_model=DocumentLineage)
 def impact(edition_id: PublicId):
     if edition_id not in SOURCES:
         raise HTTPException(404, "Public edition not found.")
