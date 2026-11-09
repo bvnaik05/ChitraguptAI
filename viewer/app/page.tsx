@@ -12,10 +12,8 @@ type Run = {
   id: string;
   method: "native" | "layout";
   status: "ready" | "needs_ocr" | "partial" | "failed";
-  detail: string | null;
   parser_version: string;
   decision: "accepted" | "rejected" | null;
-  reviewer: string | null;
   evidence: { value: string; page: number } | null;
   evidence_error?: string;
 };
@@ -77,13 +75,6 @@ export default async function Intake({
           <p>{selected.edition_id}</p>
           <p className="checksum">{checksum}</p>
           <a href={selected.source_url}>Official publication</a>
-          {artifacts.length > 1 && <ul aria-label="Source versions">
-            {artifacts.map((artifact) => <li key={artifact.sha256}>
-              <a href={"/?version=" + artifact.sha256} aria-current={artifact.sha256 === checksum ? "page" : undefined}>
-                {artifact.sha256.slice(0, 12)}
-              </a>
-            </li>)}
-          </ul>}
           <h2>Extraction runs</h2>
           {runs.length === 0 && <p>No extraction runs yet.</p>}
           <ul className="runs">
@@ -91,13 +82,12 @@ export default async function Intake({
               <li key={run.id}>
                 <h3>{run.method === "native" ? "Native text" : "OCR and layout"} <span>{labels[run.status]}</span></h3>
                 <p className="secondary">{run.parser_version}</p>
-                {run.detail && <p>{run.detail}</p>}
                 {run.evidence_error && <p>{run.evidence_error}</p>}
+                <p>{run.decision ?? "Awaiting review"}</p>
                 {run.evidence && (
                   <>
                     <p className="secondary">Proposed notification number</p>
                     <a href={`/?version=${checksum}&page=${run.evidence.page}#source`}>{run.evidence.value} · PDF page {run.evidence.page}</a>
-                    <p>{run.decision ? `${run.decision} by ${run.reviewer}` : "Awaiting review"}</p>
                     <p className="checksum">Run {run.id}</p>
                   </>
                 )}

@@ -3,9 +3,29 @@ from threading import Event, Lock
 from unittest.mock import patch
 
 import anyio
+from fastapi.testclient import TestClient
 
 from corpus.answer import Answer
-from corpus.api import ANSWER_CONCURRENCY, Question, answer
+from corpus.api import ANSWER_CONCURRENCY, Question, answer, app
+from corpus.search import PUBLIC_CHECKSUM
+
+
+class PublicArtifactTest(unittest.TestCase):
+    def test_unreviewed_versions_cannot_open_pages_or_extraction_runs(self):
+        client = TestClient(app)
+        with patch("corpus.api.connect") as connect:
+            for suffix in ("page?page=1", "extractions"):
+                response = client.get(f"/artifacts/{'a' * 64}/{suffix}")
+                self.assertEqual(response.status_code, 404)
+            connect.assert_not_called()
+
+    def test_saved_review_evidence_cannot_bypass_verification(self):
+        client = TestClient(app)
+        with patch("corpus.api.connect") as connect, patch("corpus.api.notification_evidence", return_value=None):
+            cursor = connect.return_value.__enter__.return_value.execute.return_value
+            cursor.fetchall.return_value = [{"decision": "accepted", "saved_evidence": {"quote": "private draft"}}]
+            response = client.get(f"/artifacts/{PUBLIC_CHECKSUM}/extractions")
+        self.assertEqual(response.json(), [{"decision": "accepted", "evidence": None}])
 
 
 class AnswerAdmissionTest(unittest.TestCase):

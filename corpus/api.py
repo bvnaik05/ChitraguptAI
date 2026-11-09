@@ -18,7 +18,7 @@ from corpus.investigation_api import router as investigation_router
 from corpus.lineage_api import router as lineage_router
 from corpus.ranked_search import ranked_search
 from corpus.review import notification_evidence
-from corpus.search import lookup_identifier
+from corpus.search import PUBLIC_CHECKSUM, lookup_identifier
 
 
 app = FastAPI(title="ChitraguptAI intake")
@@ -83,37 +83,45 @@ def search(
 def list_artifacts():
     with connect() as connection:
         return connection.execute(
-            """SELECT a.*, e.notification_date, i.issuer
+            """SELECT a.edition_id, a.sha256, a.source_url, a.retrieved_at, e.notification_date, i.issuer
                FROM source_artifact a
                JOIN edition e ON a.edition_id = e.id
                JOIN instrument i ON e.instrument_id = i.id
-               WHERE a.edition_id = %s
+               WHERE a.edition_id = %s AND a.sha256 = %s
                ORDER BY a.retrieved_at DESC, a.sha256""",
-            (EDITION_ID,),
+            (EDITION_ID, PUBLIC_CHECKSUM),
         ).fetchall()
 
 
 @app.get("/artifacts/{checksum}/extractions")
 def list_extractions(checksum: Checksum):
+    _require_public_artifact(checksum)
     with connect() as connection:
         runs = connection.execute(
-            """SELECT e.*, r.decision, r.reviewer, r.decided_at, r.evidence
+            """SELECT e.id, e.edition_id, e.sha256, e.method, e.parser_version, e.status, e.created_at,
+                      e.snapshot_sha256, e.page_count, r.decision, r.decided_at, r.evidence AS saved_evidence
                FROM extraction e LEFT JOIN review_decision r ON r.extraction_id = e.id
                WHERE e.edition_id = %s AND e.sha256 = %s
                ORDER BY e.created_at DESC, e.id""",
             (EDITION_ID, checksum),
         ).fetchall()
     for run in runs:
-        if run["evidence"] is None:
-            try:
-                run["evidence"] = notification_evidence(run)
-            except NativeEvidenceUnavailable as error:
-                run["evidence_error"] = str(error)
+        saved = run.pop("saved_evidence")
+        run["evidence"] = None
+        if run["decision"] == "rejected":
+            continue
+        try:
+            evidence = notification_evidence(run)
+            if evidence and (run["decision"] != "accepted" or evidence.model_dump() == saved):
+                run["evidence"] = evidence
+        except NativeEvidenceUnavailable:
+            run["evidence_error"] = "The extraction evidence is unavailable."
     return runs
 
 
 @app.get("/artifacts/{checksum}/page")
 def render_page(checksum: Checksum, page: Annotated[int, Query(ge=1, le=MAX_PAGES)]):
+    _require_public_artifact(checksum)
     with connect() as connection:
         source = connection.execute(
             "SELECT 1 FROM source_artifact WHERE edition_id = %s AND sha256 = %s",
@@ -135,3 +143,8 @@ def render_page(checksum: Checksum, page: Annotated[int, Query(ge=1, le=MAX_PAGE
     except (OSError, ValueError, pdfium.PdfiumError):
         raise HTTPException(422, "The source PDF could not be rendered.") from None
     return Response(output.getvalue(), media_type="image/png")
+
+
+def _require_public_artifact(checksum):
+    if checksum != PUBLIC_CHECKSUM:
+        raise HTTPException(404, "Artifact not found.")
