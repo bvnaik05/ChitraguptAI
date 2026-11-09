@@ -78,6 +78,15 @@ def read_reviewed_revision(edition_id, provision_id):
         return _read_revisions(data, edition_id, {**source, "revisions": [item]})[0]
 
 
+def matches_reviewed_revision(row):
+    keys = ("id", "provision_id", "edition_id", "first_year", "end_year", "predecessor_id")
+    try:
+        expected = read_reviewed_revision(row["edition_id"], row["provision_id"])
+        return tuple(row[key] for key in keys) == expected[:-1] and row["evidence"] == expected[-1].obj
+    except (KeyError, StopIteration, OSError, ValueError, pdfium.PdfiumError):
+        return False
+
+
 def _verify_source(data, edition_id):
     if len(data) > MAX_BYTES or sha256(data).hexdigest() != SOURCES[edition_id]["sha256"]:
         raise ValueError(f"{edition_id} differs from the reviewed source version.")

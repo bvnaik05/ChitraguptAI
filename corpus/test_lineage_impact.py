@@ -16,6 +16,7 @@ class ImpactTest(unittest.TestCase):
         self.sources.return_value = {edition: {"edition_id": edition} for edition in SOURCES}
         self.enterContext(patch("corpus.lineage_impact.connect_graph", return_value=nullcontext()))
         self.links = self.enterContext(patch("corpus.lineage_impact.graph_impact"))
+        self.pinned = self.enterContext(patch("corpus.lineage_impact.matches_reviewed_revision", return_value=True))
         self.revisions = [
             {
                 "id": item["provision"] + "@2024",
@@ -50,3 +51,10 @@ class ImpactTest(unittest.TestCase):
         result = amendment_impact(self.connection, EDITION)
         self.assertEqual(result["status"], "evidence_gap")
         self.assertEqual(result["changes"], [])
+
+    def test_unverified_revision_cannot_reach_impact_response(self):
+        self.pinned.return_value = False
+        result = amendment_impact(self.connection, EDITION)
+        self.assertEqual(result["status"], "evidence_gap")
+        self.assertEqual(result["changes"], [])
+        self.links.assert_not_called()

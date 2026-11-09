@@ -1,7 +1,7 @@
 from neo4j.exceptions import DriverError, Neo4jError
 
 from corpus.lineage import expected_editions, reviewed_sources
-from corpus.lineage_catalog import PROVISIONS, SOURCES
+from corpus.lineage_catalog import PROVISIONS, SOURCES, matches_reviewed_revision
 from corpus.lineage_graph import connect_graph, graph_impact
 
 
@@ -29,6 +29,8 @@ def amendment_impact(connection, edition_id, *, verify_projection=True):
     expected_targets = {row["provision"] for row in edition["revisions"] if "previous_year" in row}
     if {row["provision_id"] for row in revisions} != expected_targets:
         gaps.append("The catalog is missing reviewed amendment targets.")
+    if not gaps and any(not matches_reviewed_revision(row) for row in revisions):
+        gaps.append("Amendment evidence could not be verified against the pinned source.")
     if not gaps and any(row["prior_edition"] not in sources for row in revisions):
         gaps.append("The catalog is missing a predecessor revision.")
 

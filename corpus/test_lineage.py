@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import MagicMock, patch
 
 from neo4j.exceptions import ServiceUnavailable
+from psycopg.types.json import Jsonb
 
 from corpus.lineage import clause_history, reviewed_sources
 from corpus.lineage_catalog import SOURCES
@@ -20,6 +21,7 @@ class ClauseHistoryTest(unittest.TestCase):
         self.sources = self.enterContext(patch("corpus.lineage.reviewed_sources"))
         self.enterContext(patch("corpus.lineage.connect_graph", return_value=nullcontext()))
         self.path = self.enterContext(patch("corpus.lineage.graph_path"))
+        self.pinned = self.enterContext(patch("corpus.lineage_catalog.read_reviewed_revision"))
         self.sources.return_value = {
             f"ugc-odl-online-{year}": {"edition_id": f"ugc-odl-online-{year}"}
             for year in (2020, 2021, 2022, 2024)
@@ -80,10 +82,19 @@ class ClauseHistoryTest(unittest.TestCase):
         self.assertIsNone(result["applicable"])
         self.path.assert_not_called()
 
+    def test_unverified_catalog_quote_is_withheld(self):
+        self._revisions(THRESHOLD, [(2020, None, None)])
+        self.connection.execute.return_value.fetchall.return_value[0]["evidence"] = {"quote": "private draft"}
+        result = clause_history(self.connection, THRESHOLD, 2020)
+        self.assertEqual(result["status"], "evidence_gap")
+        self.assertEqual(result["revisions"], [])
+        self.assertIsNone(result["applicable"])
+
     def _revisions(self, provision, periods):
         rows = [
             {
                 "id": f"{provision}@{year}",
+                "provision_id": provision,
                 "edition_id": f"ugc-odl-online-{year}",
                 "first_year": year,
                 "end_year": end,
@@ -93,6 +104,14 @@ class ClauseHistoryTest(unittest.TestCase):
             for year, end, previous in periods
         ]
         self.connection.execute.return_value.fetchall.return_value = rows
+        canonical = {
+            row["edition_id"]: (
+                row["id"], provision, row["edition_id"], row["first_year"], row["end_year"],
+                row["predecessor_id"], Jsonb(row["evidence"]),
+            )
+            for row in rows
+        }
+        self.pinned.side_effect = lambda edition, _provision: canonical[edition]
         self.path.return_value = [row["id"] for row in rows]
 
 

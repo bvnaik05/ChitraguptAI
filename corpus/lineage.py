@@ -1,6 +1,6 @@
 from neo4j.exceptions import DriverError, Neo4jError
 
-from corpus.lineage_catalog import PROVISIONS, SOURCES, read_reviewed_source
+from corpus.lineage_catalog import PROVISIONS, SOURCES, matches_reviewed_revision, read_reviewed_source
 from corpus.lineage_graph import connect_graph, graph_path
 
 
@@ -18,7 +18,7 @@ def clause_history(connection, provision_id, academic_year=None, *, verify_proje
 
     revisions = [
         {**row, "source": sources[row["edition_id"]]}
-        for row in rows if row["edition_id"] in sources
+        for row in rows if row["edition_id"] in sources and matches_reviewed_revision(row)
     ]
     missing = [edition for edition in expected_editions(academic_year) if edition not in sources]
     gaps = [f"Reviewed source unavailable: {edition}." for edition in missing]
