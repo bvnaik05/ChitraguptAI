@@ -4,6 +4,8 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { SLUG, WORKSPACE_COOKIE, workspaceApi } from "./session";
 
+const secureCookie = process.env.VERCEL === "1" || process.env.CHITRAGUPT_SECURE_COOKIE === "1";
+
 export async function signIn(form: FormData) {
   const token = form.get("token");
   if (typeof token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(token)) redirect("/workspace?notice=signin");
@@ -13,7 +15,7 @@ export async function signIn(form: FormData) {
     redirect("/workspace?notice=signin");
   }
   (await cookies()).set(WORKSPACE_COOKIE, token, {
-    httpOnly: true, secure: process.env.CHITRAGUPT_SECURE_COOKIE === "1",
+    httpOnly: true, secure: secureCookie,
     sameSite: "strict", path: "/workspace", maxAge: 8 * 60 * 60,
   });
   redirect("/workspace");
@@ -21,7 +23,7 @@ export async function signIn(form: FormData) {
 
 export async function signOut() {
   (await cookies()).set(WORKSPACE_COOKIE, "", {
-    secure: process.env.CHITRAGUPT_SECURE_COOKIE === "1", path: "/workspace", maxAge: 0,
+    secure: secureCookie, path: "/workspace", maxAge: 0,
   });
   redirect("/workspace");
 }
