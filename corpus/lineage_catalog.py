@@ -10,7 +10,7 @@ from psycopg.types.json import Jsonb
 
 from corpus.catalog import connect, register_artifact
 from corpus.extract import pdf_lock
-from corpus.import_source import MAX_BYTES, ROOT, fetch_source, save_artifact
+from corpus.import_source import ARTIFACT_ROOT, MAX_BYTES, ROOT, fetch_source, save_artifact
 
 
 CORPUS = ROOT / "corpus"
@@ -23,7 +23,7 @@ def import_edition(connection, edition_id):
     source = SOURCES[edition_id]
     manifest = json.loads((CORPUS / "sources.json").read_text(encoding="utf-8"))
     edition = next(item for item in manifest["editions"] if item["id"] == edition_id)
-    directory = ROOT / "artifacts" / edition_id
+    directory = ARTIFACT_ROOT / edition_id
     extension = source["format"]
     try:
         data = read_reviewed_source(edition_id)
@@ -60,7 +60,7 @@ def import_edition(connection, edition_id):
 
 def source_path(edition_id):
     source = SOURCES[edition_id]
-    return ROOT / "artifacts" / edition_id / source["sha256"] / f"source.{source['format']}"
+    return ARTIFACT_ROOT / edition_id / source["sha256"] / f"source.{source['format']}"
 
 
 def read_reviewed_source(edition_id):

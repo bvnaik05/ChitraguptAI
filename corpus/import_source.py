@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -7,6 +8,7 @@ from urllib.request import HTTPRedirectHandler, build_opener
 
 
 ROOT = Path(__file__).resolve().parents[1]
+ARTIFACT_ROOT = Path(os.environ.get("CHITRAGUPT_ARTIFACT_ROOT", ROOT / "artifacts"))
 EDITION_ID = "ugc-odl-online-2020"
 MAX_BYTES = 20 * 1024 * 1024
 
@@ -20,7 +22,7 @@ def import_source():
     manifest = json.loads((ROOT / "corpus" / "sources.json").read_text(encoding="utf-8"))
     edition = next(edition for edition in manifest["editions"] if edition["id"] == EDITION_ID)
     source_url = edition["source_url"]
-    return save_pdf(fetch_source(source_url), source_url, ROOT / "artifacts" / EDITION_ID)
+    return save_pdf(fetch_source(source_url), source_url, ARTIFACT_ROOT / EDITION_ID)
 
 
 def fetch_source(source_url):

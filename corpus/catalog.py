@@ -7,7 +7,7 @@ import re
 import psycopg
 from psycopg.rows import dict_row
 
-from corpus.import_source import EDITION_ID, ROOT
+from corpus.import_source import ARTIFACT_ROOT, EDITION_ID, ROOT
 
 
 def connect(**options):
@@ -20,7 +20,7 @@ def connect(**options):
 def artifact_directory(checksum: str):
     if not re.fullmatch("[0-9a-f]{64}", checksum):
         raise ValueError("Expected a SHA-256 checksum.")
-    return ROOT / "artifacts" / EDITION_ID / checksum
+    return ARTIFACT_ROOT / EDITION_ID / checksum
 
 
 def register(connection, checksum: str):
