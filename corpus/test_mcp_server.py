@@ -15,7 +15,10 @@ class McpProtocolTest(unittest.IsolatedAsyncioTestCase):
         async with stdio_client(params) as (read, write), ClientSession(read, write) as client:
             await client.initialize()
             tools = {tool.name: tool for tool in (await client.list_tools()).tools}
-            self.assertTrue({"search_documents", "get_document_metadata", "get_document_lineage"} <= tools.keys())
+            self.assertEqual(tools.keys(), {
+                "search_documents", "get_document_metadata", "get_document_lineage",
+                "compare_provisions", "ask_policy_question",
+            })
             self.assertTrue(all(tool.annotations.read_only_hint for tool in tools.values()))
             self.assertEqual(tools["search_documents"].input_schema["properties"]["limit"]["maximum"], 20)
 
@@ -42,3 +45,16 @@ class McpProtocolTest(unittest.IsolatedAsyncioTestCase):
         request.assert_called_once_with(
             8000, "/lineage/editions/ugc-odl-online-2024/impact", "GET", None, timeout=25,
         )
+
+    async def test_question_keeps_the_requested_scope_and_answer_status(self):
+        with patch("corpus.mcp_server.request_json", return_value={
+            "status": "evidence_gap", "detail": "Outside the 2020 edition.", "basis": "scope",
+        }) as request:
+            result = await server.call_tool("ask_policy_question", {
+                "question": "What changed?", "edition_id": "ugc-odl-online-2024", "academic_year": 2024,
+            })
+        self.assertEqual(result.structured_content["academic_year"], 2024)
+        self.assertEqual(result.structured_content["answer"]["status"], "evidence_gap")
+        request.assert_called_once_with(8000, "/answer", "POST", {
+            "question": "What changed?", "edition_id": "ugc-odl-online-2024", "academic_year": 2024,
+        }, timeout=25)

@@ -40,6 +40,7 @@ class InvestigationCitation(PublicLookup):
     page: int | None = None
     revision_id: str | None = None
     first_year: int | None = None
+    end_year: int | None = None
 
 
 class ToolResult(PublicLookup):
@@ -132,4 +133,5 @@ def _verified_citation(revision: dict, request: ProvisionLookup) -> Investigatio
     return InvestigationCitation(
         id=evidence["id"], quote=evidence["quote"], locator=evidence["locator"],
         source_path=path, page=evidence["page"], revision_id=revision["id"], first_year=revision["first_year"],
+        end_year=revision["end_year"],
     )

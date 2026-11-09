@@ -5,6 +5,7 @@ from psycopg.errors import UndefinedTable
 from pydantic import BaseModel
 
 from corpus.catalog import connect
+from corpus.compare_provisions import ComparisonRequest, ProvisionComparison, compare_provisions
 from corpus.documents_api import ReviewedSource
 from corpus.lineage import catalog_sources, clause_history
 from corpus.lineage_catalog import PROVISIONS, SOURCES, read_reviewed_source
@@ -54,6 +55,11 @@ class DocumentLineage(BaseModel):
 @router.get("/provisions")
 def provisions():
     return [{"id": key, "label": label} for key, label in PROVISIONS.items()]
+
+
+@router.post("/compare")
+def compare(request: ComparisonRequest) -> ProvisionComparison:
+    return compare_provisions(request.left, request.right)
 
 
 @router.get("/provisions/{provision_id}")

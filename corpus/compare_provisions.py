@@ -14,6 +14,11 @@ class ComparisonSide(PublicLookup):
     evidence: ToolResult
 
 
+class ComparisonRequest(PublicLookup):
+    left: ProvisionLookup
+    right: ProvisionLookup
+
+
 class ProvisionComparison(PublicLookup):
     disposition: Literal["same_revision", "succession", "different_provisions", "evidence_gap", "dependency_error"]
     left: ComparisonSide
