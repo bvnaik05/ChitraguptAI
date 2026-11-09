@@ -15,16 +15,16 @@ RRF_K = 60
 def ranked_search(query, limit, stage):
     index, metadata = active_snapshot() if stage == "bm25" else dense_snapshot()
     if stage == "bm25":
-        candidates = keyword_search(query, limit, index)
-    elif stage == "dense":
-        candidates = dense_search(query, limit, index)
-    else:
-        keyword, dense = parallel_search(query, index)
-        candidates = fuse(keyword, dense, max(limit, RERANK_SHORTLIST) if stage == "reranked" else limit)
-    passages = _public_passages(candidates, metadata)
+        return _public_passages(keyword_search(query, limit, index), metadata)
+    if stage == "dense":
+        return _public_passages(dense_search(query, limit, index), metadata)
+    keyword, dense = parallel_search(query, index)
+    verified = _public_passages([*keyword, *dense], metadata)
+    keyword, dense = verified[:len(keyword)], verified[len(keyword):]
     if stage == "reranked":
+        passages = fuse(keyword, dense, max(limit, RERANK_SHORTLIST))
         return rerank(query, passages)[:limit]
-    return passages
+    return fuse(keyword, dense, limit)
 
 
 def _public_passages(candidates, metadata):

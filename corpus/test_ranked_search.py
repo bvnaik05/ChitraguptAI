@@ -7,6 +7,20 @@ from corpus.search import PUBLIC_CHECKSUM
 
 
 class FusionTest(unittest.TestCase):
+    def test_fusion_uses_canonical_ids_before_deduplication(self):
+        hits = [
+            {"id": "duplicate", "sha256": PUBLIC_CHECKSUM, "page": 1, "start": 0, "end": 5, "text": "first"},
+            {"id": "duplicate", "sha256": PUBLIC_CHECKSUM, "page": 1, "start": 6, "end": 12, "text": "second"},
+        ]
+        with (
+            patch("corpus.ranked_search.dense_snapshot", return_value=("active", {})),
+            patch("corpus.ranked_search.parallel_search", return_value=(hits[:1], hits[1:])),
+            patch("corpus.ranked_search.connect"),
+            patch("corpus.ranked_search.indexed_pages", return_value=[{"page": 1, "text": "first second"}]),
+        ):
+            ranked = ranked_search("test", 5, "hybrid")
+        self.assertEqual({hit["text"] for hit in ranked}, {"first", "second"})
+
     def test_projection_text_and_ids_are_checked_before_reranking(self):
         candidate = {
             "id": "private-id", "sha256": PUBLIC_CHECKSUM, "page": 1, "start": 0, "end": 6,
