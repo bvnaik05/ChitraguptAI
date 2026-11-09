@@ -2,10 +2,13 @@ import sys
 import unittest
 from unittest.mock import patch
 
+from fastapi.testclient import TestClient
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from mcp.server.mcpserver.exceptions import ToolError
 
+from corpus.api import app
+from corpus.local_service import LocalServiceHTTPError
 from corpus.mcp_server import server
 
 
@@ -58,3 +61,18 @@ class McpProtocolTest(unittest.IsolatedAsyncioTestCase):
         request.assert_called_once_with(8000, "/answer", "POST", {
             "question": "What changed?", "edition_id": "ugc-odl-online-2024", "academic_year": 2024,
         }, timeout=25)
+
+    async def test_private_and_unknown_ids_have_the_same_public_mcp_error(self):
+        client = TestClient(app)
+
+        def request(port, path, method, body, **_options):
+            response = client.request(method, path, json=body)
+            if not response.is_success:
+                raise LocalServiceHTTPError(port, response.status_code)
+            return response.json()
+
+        with patch("corpus.mcp_server.request_json", side_effect=request):
+            for tool in ("get_document_metadata", "get_document_lineage"):
+                for edition_id in ("synthetic-admissions-workspace", "missing-edition"):
+                    with self.assertRaisesRegex(ToolError, f"^Error executing tool {tool}: Public evidence not found\\.$"):
+                        await server.call_tool(tool, {"edition_id": edition_id})

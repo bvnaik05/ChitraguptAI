@@ -19,12 +19,14 @@ from corpus.lineage_api import router as lineage_router
 from corpus.ranked_search import ranked_search
 from corpus.review import notification_evidence
 from corpus.search import PUBLIC_CHECKSUM, lookup_identifier
+from corpus.workspace_api import router as workspace_router
 
 
 app = FastAPI(title="ChitraguptAI intake")
 app.include_router(lineage_router)
 app.include_router(investigation_router)
 app.include_router(documents_router)
+app.include_router(workspace_router)
 Checksum = Annotated[str, Path(pattern=r"^[0-9a-f]{64}$")]
 SearchQuery = Annotated[str, Query(min_length=1, max_length=240, pattern=r"\S")]
 ANSWER_CONCURRENCY = 2
