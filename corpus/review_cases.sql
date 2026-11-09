@@ -23,3 +23,13 @@ CREATE TABLE IF NOT EXISTS publication_receipt (
     outcome text NOT NULL CHECK (outcome IN ('review_required', 'no_findings', 'stale')),
     processed_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE INDEX IF NOT EXISTS review_case_owner_idx ON review_case (owner, opened_at DESC, id DESC);
+
+CREATE TABLE IF NOT EXISTS review_case_resolution (
+    case_id bigint PRIMARY KEY REFERENCES review_case(id),
+    disposition text NOT NULL CHECK (disposition IN ('accepted', 'dismissed')),
+    rationale text NOT NULL CHECK (char_length(rationale) BETWEEN 1 AND 500),
+    resolved_by text NOT NULL,
+    resolved_at timestamptz NOT NULL DEFAULT now()
+);

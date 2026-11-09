@@ -38,6 +38,7 @@ export default async function Workspace({ searchParams }: {
         </div>
       </form> : <>
         <form action={signOut} className="policy-question"><div><button>Sign out</button></div></form>
+        {actor.role !== "reader" && <p><a href="/workspace/cases">Open the department case dashboard</a></p>}
         <h2>Available policies</h2>
         {!policies.length && !unavailable && <p>No policies are available to this account.</p>}
         <ul className="runs">
