@@ -1,0 +1,75 @@
+name: Pilot validation
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [phase8-validation]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  pilot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+
+      - name: Start the pinned pilot
+        id: start
+        run: |
+          umask 077
+          for name in PILOT_DB_PASSWORD PILOT_API_PASSWORD PILOT_GRAPH_PASSWORD; do
+            password=$(openssl rand -hex 24)
+            echo "::add-mask::$password"
+            printf '%s=%s\n' "$name" "$password" >> "$RUNNER_TEMP/pilot.env"
+          done
+          sudo sysctl -w vm.max_map_count=262144
+          docker compose --env-file "$RUNNER_TEMP/pilot.env" build seed viewer
+          docker compose --env-file "$RUNNER_TEMP/pilot.env" up -d --wait --wait-timeout 360
+          curl --fail --silent --show-error --retry 5 --retry-connrefused \
+            http://127.0.0.1:3001/documents > "$RUNNER_TEMP/catalog.html"
+          grep -Fq 'href="/documents/ugc-odl-online-2024"' "$RUNNER_TEMP/catalog.html"
+
+      - name: Check parity and measure held-out results
+        run: |
+          pilot=(docker compose --env-file "$RUNNER_TEMP/pilot.env")
+          "${pilot[@]}" exec -T api python -m corpus.check_mcp_parity
+          "${pilot[@]}" exec -T api python -m corpus.evaluate_pilot | tee "$RUNNER_TEMP/pilot-evaluation.json"
+
+      - name: Exercise replay and publish the synthetic case
+        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
+        run: |
+          pilot=(docker compose --env-file "$RUNNER_TEMP/pilot.env")
+          "${pilot[@]}" exec -T db createdb -U pilot chitragupt_phase6_ci
+          "${pilot[@]}" run --rm --no-deps -T seed sh -ec '
+            export CHITRAGUPT_DATABASE_URL="${CHITRAGUPT_DATABASE_URL%/*}/chitragupt_phase6_ci"
+            exec python -m corpus.check_publication_recovery
+          '
+          "${pilot[@]}" exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 \
+            --create --if-not-exists --topic chitragupt.publication.v1 --partitions 1 --replication-factor 1
+          "${pilot[@]}" run --rm --no-deps -T seed sh -ec '
+            python -m corpus.publication ugc-odl-online-2024
+            python -m corpus.publication_relay
+            python -m corpus.publication_worker --once
+          '
+          test "$("${pilot[@]}" exec -T db psql -U pilot -d pilot -Atc 'SELECT count(*) FROM review_case')" = 1
+
+      - name: Restore the catalog and rebuild projections
+        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
+        run: bash deploy/check-restore.sh "$RUNNER_TEMP/pilot.env"
+
+      - name: Preserve the public evaluation report
+        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4
+        with:
+          name: pilot-evaluation
+          path: ${{ runner.temp }}/pilot-evaluation.json
+          if-no-files-found: ignore
+          retention-days: 7
