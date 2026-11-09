@@ -4,7 +4,7 @@ from corpus.lineage_catalog import PROVISIONS, SOURCES, read_reviewed_source
 from corpus.lineage_graph import connect_graph, graph_path
 
 
-def clause_history(connection, provision_id, academic_year=None):
+def clause_history(connection, provision_id, academic_year=None, *, verify_projection=True):
     # Read revision and source coverage in the same PostgreSQL snapshot.
     with connection.transaction():
         connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
@@ -31,16 +31,20 @@ def clause_history(connection, provision_id, academic_year=None):
         gaps.append("The catalog is missing or has unexpected reviewed revisions for this provision.")
     chain = []
     if revisions:
+        ids = [row["id"] for row in revisions]
+        predecessors = [row["predecessor_id"] for row in revisions]
+        chain = ids
         try:
-            with connect_graph() as driver:
-                chain = graph_path(driver, provision_id, revisions[0]["id"])
+            if verify_projection:
+                with connect_graph() as driver:
+                    chain = graph_path(driver, provision_id, ids[0])
         except (OSError, DriverError, Neo4jError):
+            chain = []
             gaps.append("The lineage graph is unavailable.")
         else:
-            ids = [row["id"] for row in revisions]
-            predecessors = [row["predecessor_id"] for row in revisions]
             if chain != ids or predecessors != [*ids[1:], None]:
-                gaps.append("The verified amendment path is incomplete. Rebuild the graph from the catalog.")
+                detail = " Rebuild the graph from the catalog." if verify_projection else " Check the reviewed catalog."
+                gaps.append("The verified amendment path is incomplete." + detail)
     else:
         gaps.append("No reviewed provision revision is available for this request.")
 

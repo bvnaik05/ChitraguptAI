@@ -50,10 +50,12 @@ class ToolResult(PublicLookup):
     gaps: list[str] = Field(default_factory=list)
 
 
-def resolve_provision(request: ProvisionLookup) -> ToolResult:
+def resolve_provision(request: ProvisionLookup, *, verify_projection: bool = True) -> ToolResult:
     try:
         with connect(connect_timeout=3, options="-c statement_timeout=3000") as connection:
-            history = clause_history(connection, request.provision_id, request.academic_year)
+            history = clause_history(
+                connection, request.provision_id, request.academic_year, verify_projection=verify_projection,
+            )
     except UndefinedTable as error:
         raise OSError("The reviewed lineage catalog is unavailable.") from error
 

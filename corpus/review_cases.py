@@ -44,7 +44,7 @@ def process_publication(connection, publication_id: UUID) -> ProcessingStatus:
         if _flag_unresolved_references(connection, publication_id, edition_id, active):
             return "evidence_gap"
 
-        report = evaluate_amendment(edition_id)
+        report = evaluate_amendment(edition_id, verify_projection=False)
         if report.status in ("evidence_gap", "dependency_error"):
             return report.status
         findings = [item for item in report.findings if item.comparison.right.scope.provision_id in active]

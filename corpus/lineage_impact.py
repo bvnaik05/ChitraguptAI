@@ -5,7 +5,7 @@ from corpus.lineage_catalog import PROVISIONS, SOURCES
 from corpus.lineage_graph import connect_graph, graph_impact
 
 
-def amendment_impact(connection, edition_id):
+def amendment_impact(connection, edition_id, *, verify_projection=True):
     edition = SOURCES[edition_id]
     year = edition["first_year"]
     with connection.transaction():
@@ -37,31 +37,20 @@ def amendment_impact(connection, edition_id):
         by_provision = {}
         for dep in dependencies:
             by_provision.setdefault(dep["provision_id"], []).append(dep)
-        expected = {
-            (row["id"], row["predecessor_id"], dep["policy_id"])
-            for row in revisions
-            for dep in by_provision.get(row["provision_id"], [{"policy_id": None}])
-        }
-        try:
-            with connect_graph() as driver:
-                links = graph_impact(driver, [row["id"] for row in revisions])
-        except (OSError, DriverError, Neo4jError):
-            gaps.append("The lineage graph is unavailable.")
-        else:
-            if links != expected:
-                gaps.append("The verified impact links are incomplete. Rebuild the graph from the catalog.")
-            else:
-                changes = [
-                    {
-                        "provision_id": row["provision_id"],
-                        "provision": PROVISIONS[row["provision_id"]],
-                        "revision_id": row["id"],
-                        "predecessor_id": row["predecessor_id"],
-                        "evidence": row["evidence"],
-                        "dependents": by_provision.get(row["provision_id"], []),
-                    }
-                    for row in revisions
-                ]
+        if verify_projection:
+            gaps.extend(_projection_gaps(revisions, by_provision))
+        if not gaps:
+            changes = [
+                {
+                    "provision_id": row["provision_id"],
+                    "provision": PROVISIONS[row["provision_id"]],
+                    "revision_id": row["id"],
+                    "predecessor_id": row["predecessor_id"],
+                    "evidence": row["evidence"],
+                    "dependents": by_provision.get(row["provision_id"], []),
+                }
+                for row in revisions
+            ]
 
     return {
         "status": "evidence_gap" if gaps else "supported",
@@ -70,3 +59,19 @@ def amendment_impact(connection, edition_id):
         "changes": changes,
         "gaps": gaps,
     }
+
+
+def _projection_gaps(revisions, by_provision):
+    expected = {
+        (row["id"], row["predecessor_id"], dep["policy_id"])
+        for row in revisions
+        for dep in by_provision.get(row["provision_id"], [{"policy_id": None}])
+    }
+    try:
+        with connect_graph() as driver:
+            links = graph_impact(driver, [row["id"] for row in revisions])
+    except (OSError, DriverError, Neo4jError):
+        return ["The lineage graph is unavailable."]
+    if links != expected:
+        return ["The verified impact links are incomplete. Rebuild the graph from the catalog."]
+    return []

@@ -68,6 +68,18 @@ class ClauseHistoryTest(unittest.TestCase):
         self.assertEqual(result["status"], "evidence_gap")
         self.assertEqual(result["revisions"][0]["first_year"], 2020)
 
+    def test_catalog_only_history_still_requires_the_exact_predecessor_chain(self):
+        self._revisions(PROVISO, [(2024, None, 2021), (2021, 2024, 2020), (2020, 2021, None)])
+        result = clause_history(self.connection, PROVISO, 2024, verify_projection=False)
+        self.assertEqual(result["status"], "supported")
+        self.assertEqual(result["amendments"][0]["to"], f"{PROVISO}@2021")
+
+        self._revisions(PROVISO, [(2024, None, 2020), (2021, 2024, 2020), (2020, 2021, None)])
+        result = clause_history(self.connection, PROVISO, 2024, verify_projection=False)
+        self.assertEqual(result["status"], "evidence_gap")
+        self.assertIsNone(result["applicable"])
+        self.path.assert_not_called()
+
     def _revisions(self, provision, periods):
         rows = [
             {

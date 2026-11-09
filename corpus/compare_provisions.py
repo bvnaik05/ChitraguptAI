@@ -20,9 +20,11 @@ class ProvisionComparison(PublicLookup):
     right: ComparisonSide
 
 
-def compare_provisions(left: ProvisionLookup, right: ProvisionLookup) -> ProvisionComparison:
-    first = _read_evidence(left)
-    second = first if left == right else _read_evidence(right)
+def compare_provisions(
+    left: ProvisionLookup, right: ProvisionLookup, *, verify_projection: bool = True,
+) -> ProvisionComparison:
+    first = _read_evidence(left, verify_projection)
+    second = first if left == right else _read_evidence(right, verify_projection)
 
     if "dependency_error" in (first.status, second.status):
         disposition = "dependency_error"
@@ -43,9 +45,9 @@ def compare_provisions(left: ProvisionLookup, right: ProvisionLookup) -> Provisi
     )
 
 
-def _read_evidence(scope: ProvisionLookup) -> ToolResult:
+def _read_evidence(scope: ProvisionLookup, verify_projection: bool) -> ToolResult:
     try:
-        result = resolve_provision(scope)
+        result = resolve_provision(scope, verify_projection=verify_projection)
     except (OSError, OperationalError, QueryCanceled):
         return ToolResult(status="dependency_error", detail="A public evidence dependency is unavailable.")
     if result.status == "supported" and (result.citation is None or result.citation.revision_id is None):

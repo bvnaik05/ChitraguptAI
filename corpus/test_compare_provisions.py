@@ -54,7 +54,7 @@ class ProvisionComparisonTest(unittest.TestCase):
         resolve.return_value = reviewed(PROVISO, 2024)
         scope = lookup(PROVISO, 2024)
         self.assertEqual(compare_provisions(scope, scope).disposition, "same_revision")
-        resolve.assert_called_once_with(scope)
+        resolve.assert_called_once_with(scope, verify_projection=True)
 
 
 def lookup(provision_id, year):

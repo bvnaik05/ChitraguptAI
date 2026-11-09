@@ -32,12 +32,12 @@ class AmendmentReview(PublicLookup):
     gaps: list[str] = Field(default_factory=list)
 
 
-def evaluate_amendment(edition_id: str) -> AmendmentReview:
+def evaluate_amendment(edition_id: str, *, verify_projection: bool = True) -> AmendmentReview:
     if edition_id not in SOURCES:
         raise ValueError("Unknown reviewed public edition.")
     try:
         with connect(connect_timeout=3, options="-c statement_timeout=3000") as connection:
-            impact = amendment_impact(connection, edition_id)
+            impact = amendment_impact(connection, edition_id, verify_projection=verify_projection)
     except (OperationalError, QueryCanceled, UndefinedTable):
         return AmendmentReview(
             edition_id=edition_id, status="dependency_error", gaps=["The reviewed impact catalog is unavailable."],
@@ -54,6 +54,7 @@ def evaluate_amendment(edition_id: str) -> AmendmentReview:
         comparison = compare_provisions(
             ProvisionLookup(provision_id=provision_id, academic_year=year - 1),
             ProvisionLookup(provision_id=provision_id, academic_year=year),
+            verify_projection=verify_projection,
         )
         if comparison.disposition in ("dependency_error", "evidence_gap"):
             gaps = [

@@ -44,8 +44,8 @@ class DependentPolicyReviewTest(unittest.TestCase):
         self.assertEqual(finding.dependency_evidence, self.policy["evidence"])
         self.assertEqual(finding.comparison.left.evidence.citation, self.prior.citation)
         self.assertEqual(finding.comparison.right.evidence.citation, self.current.citation)
-        self.resolve.assert_any_call(ProvisionLookup(provision_id=PROVISO, academic_year=2023))
-        self.resolve.assert_any_call(ProvisionLookup(provision_id=PROVISO, academic_year=2024))
+        self.resolve.assert_any_call(ProvisionLookup(provision_id=PROVISO, academic_year=2023), verify_projection=True)
+        self.resolve.assert_any_call(ProvisionLookup(provision_id=PROVISO, academic_year=2024), verify_projection=True)
         self.assertEqual(self.resolve.call_count, 2)
 
     def test_verified_changes_without_dependents_have_no_findings(self):
