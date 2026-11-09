@@ -99,6 +99,6 @@ class InvestigationTest(unittest.TestCase):
         run = InvestigationRun()
         tool = Mock(return_value=reviewed(2024))
         for _ in range(MAX_TOOL_CALLS):
-            self.assertEqual(run.call(tool, None).status, "supported")
-        self.assertIn("tool-call limit", run.call(tool, None).detail)
+            self.assertEqual(run.call("applicable", tool, None).status, "supported")
+        self.assertIn("tool-call limit", run.call("applicable", tool, None).detail)
         self.assertEqual(tool.call_count, MAX_TOOL_CALLS)

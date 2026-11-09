@@ -3,15 +3,29 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from threading import BoundedSemaphore, Event
 from unittest.mock import patch
+from uuid import UUID
 
 from pydantic import ValidationError
 
 from corpus.investigation import Investigation
 from corpus.investigation_api import InvestigationQuestion, investigate_policy
 from corpus.investigation_run import DEADLINE_DETAIL
+from corpus.test_investigation import CHANGE, reviewed
 
 
 class InvestigationApiTest(unittest.TestCase):
+    def test_trace_has_run_and_tool_metadata_without_question_or_evidence(self):
+        with patch("corpus.investigation.resolve_provision", side_effect=[reviewed(2024, 2021), reviewed(2021)]):
+            result = asyncio.run(investigate_policy(InvestigationQuestion(question=CHANGE)))
+        trace = result.trace
+        UUID(trace.run_id)
+        self.assertEqual(trace.intent, "change")
+        self.assertEqual([(tool.step, tool.outcome) for tool in trace.tools],
+                         [("applicable", "supported"), ("predecessor", "supported")])
+        self.assertNotIn(CHANGE, trace.model_dump_json())
+        self.assertNotIn("Original wording", trace.model_dump_json())
+        self.assertNotIn("span-2024", trace.model_dump_json())
+
     def test_strict_question_body(self):
         for payload in ({"question": " "}, {"question": "a" * 241}, {"question": 17},
                         {"question": "a", "tool": "read_private"}, {"question": "a", "deadline": 500}):

@@ -37,11 +37,13 @@ def investigate(question: str, run: InvestigationRun | None = None) -> Investiga
     run = run if run is not None else InvestigationRun()
     request = route_intent(question)
     if request is None:
+        run.intent = "unresolved"
         return Investigation(
             status="clarification",
             detail="Give a notification number, or name one reviewed Regulation 3 provision and its academic year.",
         )
     if isinstance(request, ChangeLookup):
+        run.intent = "change"
         # Graph state contains source excerpts. Keep it out of hosted tracing.
         try:
             with tracing_context(enabled=False):
@@ -52,13 +54,15 @@ def investigate(question: str, run: InvestigationRun | None = None) -> Investiga
                 academic_year=request.academic_year,
             )
     if isinstance(request, IdentifierLookup):
-        return _as_investigation(run.call(resolve_identifier, request))
-    return _as_investigation(run.call(resolve_provision, request), request.academic_year)
+        run.intent = "identifier"
+        return _as_investigation(run.call("identifier", resolve_identifier, request))
+    run.intent = "provision"
+    return _as_investigation(run.call("applicable", resolve_provision, request), request.academic_year)
 
 
 def _read_applicable(state: ChangeState) -> ChangeState:
     request = state["request"]
-    latest = state["run"].call(resolve_provision, request)
+    latest = state["run"].call("applicable", resolve_provision, request)
     result = _as_investigation(latest, request.academic_year)
     if result.status == "supported":
         citation = result.citations[0]
@@ -83,7 +87,7 @@ def _needs_predecessor(state: ChangeState) -> Literal["follow", "finish"]:
 def _read_predecessor(state: ChangeState) -> ChangeState:
     request, latest = state["request"], state["latest"]
     current = state["result"]
-    previous = state["run"].call(resolve_provision, ProvisionLookup(
+    previous = state["run"].call("predecessor", resolve_provision, ProvisionLookup(
         provision_id=request.provision_id, academic_year=request.academic_year - 1,
     ))
     if (
