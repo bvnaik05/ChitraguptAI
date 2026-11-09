@@ -66,6 +66,7 @@ export default async function Intake({
         <nav className="lineage-links" aria-label="Policy tools">
           <a href="/ask">Ask about the 2020 regulation</a>
           <a href="/lineage">Regulation 3 lineage</a>
+          <a href="/investigate">Investigate a policy change</a>
         </nav>
       </header>
       <input id="compact" className="density" type="checkbox" />

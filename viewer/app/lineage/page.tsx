@@ -62,6 +62,7 @@ export default async function Lineage({
         <nav className="lineage-links" aria-label="Policy tools">
           <a href="/">Intake review</a>
           <a href="/ask">Ask the 2020 regulation</a>
+          <a href="/investigate">Investigate a policy change</a>
         </nav>
       </header>
       <form className="policy-question lineage-form" action="/lineage">

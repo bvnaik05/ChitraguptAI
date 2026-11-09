@@ -44,6 +44,7 @@ export default async function Ask({
         <nav className="lineage-links" aria-label="Policy tools">
           <a href="/">Intake review</a>
           <a href="/lineage">Regulation 3 lineage</a>
+          <a href="/investigate">Investigate a policy change</a>
         </nav>
       </header>
       <form className="policy-question" action="/ask">
