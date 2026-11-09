@@ -15,6 +15,7 @@ export function WorkbenchHeading({ section, title, children }: {
         <a href="/workspace">Workspace</a>
         <a href="/ask">Ask</a>
         <a href="/lineage">Lineage</a>
+        <a href="/compare">Compare</a>
         <a href="/investigate">Investigate</a>
         <a href="/">Intake review</a>
       </nav>
