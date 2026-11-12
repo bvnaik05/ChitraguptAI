@@ -55,7 +55,9 @@ class PassageTest(unittest.TestCase):
     @patch("corpus.search_index.opensearch", return_value={"timed_out": False, "hits": {"hits": []}})
     def test_keyword_search_boosts_recognized_policy_phrases(self, request):
         keyword_search("छात्रों की शिकायतें", 5)
-        clauses = request.call_args.args[2]["query"]["bool"]
+        body = request.call_args.args[2]
+        clauses = body["query"]["bool"]
+        self.assertEqual(body["sort"], ["_score", "page", "start", "sha256"])
         self.assertIn("छात्रों की शिकायतें", clauses["must"][0]["match"]["text"])
         self.assertEqual(clauses["should"][0]["match_phrase"]["text"]["query"], "grievance redress mechanism")
 

@@ -87,13 +87,13 @@ def evidence_packet(hits, pages):
     return list(citations.values())
 
 
-def verified_passage(hit, pages):
+def verified_passage(hit, pages, *, checksum=PUBLIC_CHECKSUM):
     page, start, end = (hit[key] for key in ("page", "start", "end"))
     if any(type(value) is not int for value in (page, start, end)):
         raise OSError("The search index returned invalid passage offsets.")
     text = pages.get(page, "")
     if (
-        hit["sha256"] != PUBLIC_CHECKSUM
+        hit["sha256"] != checksum
         or not 0 <= start < end <= len(text)
         or text[start:end] != hit["text"]
     ):

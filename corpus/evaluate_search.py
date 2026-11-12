@@ -23,7 +23,21 @@ def score(hits, evidence):
     return ranks
 
 
+def retrieval_metrics(ranks):
+    found = [[rank for rank in row if rank is not None] for row in ranks]
+    hits = sum(map(len, found))
+    expected = sum(map(len, ranks))
+    return {
+        "found": hits,
+        "expected": expected,
+        "recall": round(hits / expected, 3),
+        "mrr": round(sum(1 / min(row) for row in found if row) / len(ranks), 3),
+    }
+
+
 def matches(hit, span):
+    if "sha256" in span and hit.get("sha256") != span["sha256"]:
+        return False
     text = " ".join(hit["text"].casefold().split())
     return hit["page"] == span["page"] and all(term.casefold() in text for term in span["terms"])
 
@@ -77,19 +91,7 @@ def _evaluate_case(connection, case, index, bm25_only):
 
 
 def _metrics(cases, stages):
-    report = {}
-    for stage in stages:
-        ranks = [case["ranks"][stage] for case in cases]
-        found = [[rank for rank in row if rank is not None] for row in ranks]
-        hits = sum(map(len, found))
-        expected = sum(map(len, ranks))
-        report[stage] = {
-            "found": hits,
-            "expected": expected,
-            "recall": round(hits / expected, 3),
-            "mrr": round(sum(1 / min(row) for row in found if row) / len(cases), 3),
-        }
-    return report
+    return {stage: retrieval_metrics([case["ranks"][stage] for case in cases]) for stage in stages}
 
 
 if __name__ == "__main__":

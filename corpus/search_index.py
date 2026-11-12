@@ -1,18 +1,21 @@
 import argparse
 import json
 import os
+from contextlib import contextmanager
 from hashlib import sha256
 from itertools import batched
+from uuid import uuid4
 
 from corpus.catalog import connect
 from corpus.extract import read_native_snapshot
 from corpus.local_service import LocalServiceHTTPError, request_json
-from corpus.search import PUBLIC_CHECKSUM, page_url, public_native_run
+from corpus.search import PUBLIC_CHECKSUM, public_native_run
 from corpus.search_models import embed_for_search, embedding_config
 from corpus.search_terms import policy_terms
 
 
 INDEX = "chitragupt-public"
+INDEX_SETTINGS = {"number_of_shards": 1, "number_of_replicas": 0}
 PUBLIC_FILTER = {"term": {"sha256": PUBLIC_CHECKSUM}}
 MAPPING = {
     "sha256": {"type": "keyword"},
@@ -23,10 +26,11 @@ MAPPING = {
 }
 
 
-def keyword_search(query, limit, index=INDEX):
+def keyword_search(query, limit, index=INDEX, *, checksums=None):
     terms = policy_terms(query)
+    source_filter = PUBLIC_FILTER if checksums is None else {"terms": {"sha256": checksums}}
     return _search(index, limit, {"bool": {
-        "filter": [PUBLIC_FILTER],
+        "filter": [source_filter],
         "must": [{"match": {"text": " ".join((query, *terms))}}],
         "should": [{"match_phrase": {"text": {"query": term, "boost": 3}}} for term in terms],
     }})
@@ -44,6 +48,30 @@ def dense_search(query, limit, index=None):
             "params": {"field": "vector", "query_value": vector, "space_type": "cosinesimil"},
         },
     }})
+
+
+@contextmanager
+def temporary_keyword_index(passages):
+    index = f"chitragupt-benchmark-{uuid4().hex}"
+    try:
+        created = opensearch(f"/{index}", "PUT", {
+            "settings": INDEX_SETTINGS,
+            "mappings": {"dynamic": "strict", "properties": MAPPING},
+        }, timeout=90)
+        if created.get("acknowledged") is not True:
+            raise OSError("Benchmark index creation was not acknowledged.")
+        for batch in batched(passages, 128):
+            _index_passages(index, batch)
+        opensearch(f"/{index}/_refresh", "POST", timeout=90)
+        if opensearch(f"/{index}/_count")["count"] != len(passages):
+            raise OSError("The benchmark index has a different passage count.")
+        yield index
+    finally:
+        try:
+            opensearch(f"/{index}", "DELETE")
+        except LocalServiceHTTPError as error:
+            if error.status != 404:
+                raise
 
 
 def active_snapshot():
@@ -70,7 +98,7 @@ def dense_snapshot():
 def _search(index, limit, query):
     response = opensearch(f"/{index}/_search?allow_partial_search_results=false", "POST", {
         "size": limit,
-        "sort": ["_score", "page", "start"],
+        "sort": ["_score", "page", "start", "sha256"],
         "timeout": "5s",
         "_source": list(MAPPING),
         "query": query,
@@ -79,7 +107,7 @@ def _search(index, limit, query):
         if response["timed_out"]:
             raise TimeoutError("Passage search timed out.")
         return [
-            {"id": hit["_id"], **hit["_source"], "page_url": page_url(hit["_source"]["page"])}
+            {"id": hit["_id"], **hit["_source"]}
             for hit in response["hits"]["hits"]
         ]
     except (KeyError, TypeError) as error:
@@ -163,7 +191,7 @@ def _create_index(index, mapping):
         if error.status != 404:
             raise
         opensearch(f"/{index}", "PUT", {
-            "settings": {"number_of_shards": 1, "number_of_replicas": 0},
+            "settings": INDEX_SETTINGS,
             "mappings": mapping,
         }, timeout=90)
     else:
@@ -183,12 +211,12 @@ def _index_passages(index, passages):
         raise OSError("Some passages failed to index. The search alias was left in place.")
 
 
-def passage_id(page, start, end, text):
+def passage_id(page, start, end, text, *, checksum=PUBLIC_CHECKSUM):
     digest = sha256(text.encode()).hexdigest()[:16]
-    return f"{PUBLIC_CHECKSUM}:{page}:{start}:{end}:{digest}"
+    return f"{checksum}:{page}:{start}:{end}:{digest}"
 
 
-def page_passages(pages):
+def page_passages(pages, *, checksum=PUBLIC_CHECKSUM):
     for page in pages:
         text = page["text"]
         start = 0
@@ -200,8 +228,8 @@ def page_passages(pages):
                     end = boundary
             passage = text[start:end]
             if passage.strip():
-                yield passage_id(page["page"], start, end, passage), {
-                    "sha256": PUBLIC_CHECKSUM, "page": page["page"],
+                yield passage_id(page["page"], start, end, passage, checksum=checksum), {
+                    "sha256": checksum, "page": page["page"],
                     "start": start, "end": end, "text": passage,
                 }
             if end == len(text):
