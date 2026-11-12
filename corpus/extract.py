@@ -49,8 +49,8 @@ def read_native_snapshot(run, expected_digest=None):
     return data, pages
 
 
-def read_source_pdf(checksum):
-    path = artifact_directory(checksum) / "source.pdf"
+def read_source_pdf(checksum, *, edition_id=EDITION_ID):
+    path = artifact_directory(checksum, edition_id=edition_id) / "source.pdf"
     with path.open("rb") as stream:
         data = stream.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES or hashlib.sha256(data).hexdigest() != checksum:

@@ -30,13 +30,13 @@ def fetch_source(source_url):
         return response.read(MAX_BYTES + 1)
 
 
-def save_pdf(pdf: bytes, source_url: str, directory: Path) -> Path:
+def save_pdf(pdf: bytes, source_url: str, directory: Path, *, edition_id=EDITION_ID) -> Path:
     if len(pdf) > MAX_BYTES:
         raise ValueError("The source PDF exceeds 20 MiB.")
     # Envelope check only. The extraction step will validate the PDF structure.
     if not pdf.startswith(b"%PDF-") or not pdf.rstrip().endswith(b"%%EOF"):
         raise ValueError("The source is missing a PDF header or end marker.")
-    return save_artifact(pdf, source_url, directory, EDITION_ID, "pdf")
+    return save_artifact(pdf, source_url, directory, edition_id, "pdf")
 
 
 def save_artifact(data, source_url, directory, edition_id, extension):

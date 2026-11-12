@@ -17,10 +17,12 @@ def connect(**options):
     return psycopg.connect(dsn, row_factory=dict_row, **options)
 
 
-def artifact_directory(checksum: str):
+def artifact_directory(checksum: str, *, edition_id=EDITION_ID):
     if not re.fullmatch("[0-9a-f]{64}", checksum):
         raise ValueError("Expected a SHA-256 checksum.")
-    return ARTIFACT_ROOT / EDITION_ID / checksum
+    if not re.fullmatch("[a-z0-9][a-z0-9-]{0,79}", edition_id):
+        raise ValueError("Expected a catalog edition ID.")
+    return ARTIFACT_ROOT / edition_id / checksum
 
 
 def register(connection, checksum: str):
