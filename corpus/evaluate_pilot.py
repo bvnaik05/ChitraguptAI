@@ -24,6 +24,7 @@ BUDGET_SECONDS = {"search": 1, "answer": 8, "investigate": 20}
 def evaluate(port):
     fixture = (CORPUS / "pilot-queries.json").read_bytes()
     cases = json.loads(fixture)
+    snapshot = _search_snapshot()
     run = partial(_run_case, port)
     search = [case for case in cases if case["route"] == "search"]
     with ThreadPoolExecutor(SEARCH_CONCURRENCY) as pool:
@@ -43,7 +44,7 @@ def evaluate(port):
         "fixture_sha256": sha256(fixture).hexdigest(),
         "corpus_sha256": {edition: source["sha256"] for edition, source in SOURCES.items()},
         "runtime": {"python": python_version(), "architecture": machine(), "langgraph": version("langgraph")},
-        "search": _search_snapshot(),
+        "search": _verify_search_snapshot(snapshot),
         "model": {"generator": None, "embedding": None, "reranker": None, "paid_model_calls": 0},
         "latency": _latencies(search_runs + other_runs),
         "quality_by_group": {group: {"passed": passed[group], "total": total} for group, total in groups.items()},
@@ -88,6 +89,18 @@ def _search_snapshot():
         return {**profile, "status": "dependency_error"}
 
 
+def _verify_search_snapshot(snapshot):
+    if "index" not in snapshot:
+        return snapshot
+    try:
+        current = active_snapshot()
+    except OSError:
+        return {**snapshot, "status": "dependency_error"}
+    if current != (snapshot["index"], snapshot["snapshot"]):
+        return {**snapshot, "status": "snapshot_changed"}
+    return snapshot
+
+
 def _check_response(case, response):
     citations = response["citations"]
     status = response["status"]
@@ -127,4 +140,4 @@ if __name__ == "__main__":
     print(json.dumps(report, indent=2))
     quality_passed = all(case["passed"] for case in report["cases"] if case["route"] != "search")
     latency_passed = all(route["within_budget"] for route in report["latency"].values())
-    raise SystemExit(not (quality_passed and latency_passed and "index" in report["search"]))
+    raise SystemExit(not (quality_passed and latency_passed and "status" not in report["search"]))
