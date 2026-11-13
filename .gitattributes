@@ -1,3 +1,4 @@
 deploy/*.sh text eol=lf
 corpus/expansion-sources.json text eol=lf
 corpus/expansion-queries.json text eol=lf
+corpus/expansion-hindi-queries.json text eol=lf
