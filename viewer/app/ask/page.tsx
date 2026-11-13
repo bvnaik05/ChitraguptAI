@@ -1,4 +1,5 @@
 import { readApi } from "../intake-api";
+import { WorkbenchHeading } from "../workbench-heading";
 
 type Answer = {
   status: "supported" | "excerpts" | "evidence_gap" | "invalid_output" | "dependency_error";
@@ -37,16 +38,9 @@ export default async function Ask({
   const first = answer?.citations[0];
   return (
     <main>
-      <header>
-        <p className="eyebrow">ChitraguptAI / Public policy corpus</p>
-        <h1>Ask the 2020 regulation</h1>
+      <WorkbenchHeading section="Public policy corpus" title="Ask the 2020 regulation">
         <p>Find excerpts in the original UGC Open and Distance Learning and Online Programmes regulation.</p>
-        <nav className="lineage-links" aria-label="Policy tools">
-          <a href="/">Intake review</a>
-          <a href="/lineage">Regulation 3 lineage</a>
-          <a href="/investigate">Investigate a policy change</a>
-        </nav>
-      </header>
+      </WorkbenchHeading>
       <form className="policy-question" action="/ask">
         <label htmlFor="question">Question</label>
         <div>
@@ -56,8 +50,6 @@ export default async function Ask({
         </div>
       </form>
       {question.length > 240 && <p role="alert">Enter a question with 240 characters or fewer.</p>}
-      <input id="compact" className="density" type="checkbox" />
-      <label htmlFor="compact" className="density-label">Compact spacing</label>
       {answer && (
         <div className={first ? "workspace" : undefined}>
           <section aria-labelledby="answer-title">
@@ -67,7 +59,7 @@ export default async function Ask({
               {answer.citations.map((citation) => (
                 <li key={citation.id}>
                   <blockquote>{citation.quote}</blockquote>
-                  <a href={`/?version=${citation.sha256}&page=${citation.page}#source`}>
+                  <a href={`/intake?version=${citation.sha256}&page=${citation.page}#source`}>
                     Open PDF page {citation.page}
                   </a>
                 </li>

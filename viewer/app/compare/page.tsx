@@ -32,7 +32,10 @@ export default async function Compare({ searchParams }: { searchParams: Promise<
   try {
     provisions = await readApi<Provision[]>("/lineage/provisions");
   } catch {
-    return <main><h1>Compare provisions</h1><p>The public provision list is unavailable.</p></main>;
+    return <main>
+      <WorkbenchHeading title="Compare provisions" />
+      <p className="lineage-gap" role="status">The public provision list is unavailable.</p>
+    </main>;
   }
   const scopes = {
     left: readScope(query.leftProvision, query.leftYear, provisions),

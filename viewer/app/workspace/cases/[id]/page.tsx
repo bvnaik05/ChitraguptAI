@@ -30,7 +30,10 @@ export default async function CaseDetail({ params, searchParams }: {
   } catch (error) {
     if (error instanceof PolicyApiError && error.status === 401) redirect("/workspace");
     if (error instanceof PolicyApiError && [404, 422].includes(error.status)) notFound();
-    return <main><h1>Review case</h1><p>The review case is unavailable.</p></main>;
+    return <main>
+      <WorkbenchHeading title="Review case" />
+      <p className="lineage-gap" role="status">The review case is unavailable.</p>
+    </main>;
   }
   const citations = caseCitations(item.evidence);
 

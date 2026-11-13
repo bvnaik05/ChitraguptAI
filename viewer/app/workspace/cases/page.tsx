@@ -18,7 +18,10 @@ export default async function DepartmentDashboard({ searchParams }: {
     }
   } catch (error) {
     if (error instanceof PolicyApiError && error.status === 401) redirect("/workspace");
-    return <main><h1>Department case dashboard</h1><p>Review cases are unavailable.</p></main>;
+    return <main>
+      <WorkbenchHeading title="Department case dashboard" />
+      <p className="lineage-gap" role="status">Review cases are unavailable.</p>
+    </main>;
   }
   const departments = [...new Set(cases.map((item) => item.owner))].sort();
   const selected = department && departments.includes(department) ? department : "";

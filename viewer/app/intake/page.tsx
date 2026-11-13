@@ -1,0 +1,99 @@
+import { readApi } from "../intake-api";
+import { WorkbenchHeading } from "../workbench-heading";
+
+type Artifact = {
+  edition_id: string;
+  issuer: string;
+  notification_date: string;
+  sha256: string;
+  source_url: string;
+};
+
+type Run = {
+  id: string;
+  method: "native" | "layout";
+  status: "ready" | "needs_ocr" | "partial" | "failed";
+  parser_version: string;
+  decision: "accepted" | "rejected" | null;
+  evidence: { value: string; page: number } | null;
+  evidence_error?: string;
+};
+
+const labels = {
+  ready: "Ready",
+  needs_ocr: "Needs OCR",
+  partial: "Partial result",
+  failed: "Failed",
+};
+
+export default async function Intake({
+  searchParams,
+}: {
+  searchParams: Promise<{ version?: string; page?: string }>;
+}) {
+  const query = await searchParams;
+  let artifacts: Artifact[];
+  let selected: Artifact | undefined;
+  let runs: Run[] = [];
+  try {
+    artifacts = await readApi<Artifact[]>("/artifacts");
+    selected = query.version
+      ? artifacts.find((artifact) => artifact.sha256 === query.version)
+      : artifacts[0];
+    if (selected) {
+      runs = await readApi<Run[]>("/artifacts/" + selected.sha256 + "/extractions");
+    }
+  } catch {
+    return <main><WorkbenchHeading title="Intake review" /><p role="status" className="lineage-gap">The intake API is unavailable. Reload to retry.</p></main>;
+  }
+
+  if (!selected) {
+    return <main><WorkbenchHeading title="Intake review" /><p>No matching source version is registered.</p><a href="/intake">View latest version</a></main>;
+  }
+
+  const checksum = selected.sha256;
+  const page = query.page && /^[1-9][0-9]{0,2}$/.test(query.page) && Number(query.page) <= 150
+    ? Number(query.page)
+    : runs.find((run) => run.evidence)?.evidence?.page ?? 1;
+
+  return (
+    <main>
+      <WorkbenchHeading section="Public policy corpus" title="Intake review">
+        <p>{selected.issuer} · {selected.notification_date}</p>
+      </WorkbenchHeading>
+      <div className="workspace">
+        <section aria-labelledby="catalog">
+          <h2 id="catalog">Source version</h2>
+          <p>{selected.edition_id}</p>
+          <p className="checksum">{checksum}</p>
+          <a href={selected.source_url}>Official publication</a>
+          <h2>Extraction runs</h2>
+          {runs.length === 0 && <p>No extraction runs yet.</p>}
+          <ul className="runs">
+            {runs.map((run) => (
+              <li key={run.id}>
+                <h3>{run.method === "native" ? "Native text" : "OCR and layout"} <span>{labels[run.status]}</span></h3>
+                <p className="secondary">{run.parser_version}</p>
+                {run.evidence_error && <p>{run.evidence_error}</p>}
+                <p>{run.decision ?? "Awaiting review"}</p>
+                {run.evidence && (
+                  <>
+                    <p className="secondary">Proposed notification number</p>
+                    <a href={`/intake?version=${checksum}&page=${run.evidence.page}#source`}>{run.evidence.value} · PDF page {run.evidence.page}</a>
+                    <p className="checksum">Run {run.id}</p>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section id="source" aria-labelledby="page-title">
+          <h2 id="page-title">PDF page {page}</h2>
+          {/* The source page is rendered by the intake API. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`/source/${checksum}/page?page=${page}`} alt={`Original PDF page ${page}`} />
+        </section>
+      </div>
+    </main>
+  );
+}

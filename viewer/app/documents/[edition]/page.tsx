@@ -22,7 +22,10 @@ export default async function Document({ params }: { params: Promise<{ edition: 
   ]);
   if (metadata.status === "rejected") {
     if (metadata.reason instanceof PolicyApiError && metadata.reason.status === 404) notFound();
-    return <main><h1>Document workspace</h1><p>The reviewed catalog is unavailable.</p></main>;
+    return <main>
+      <WorkbenchHeading title="Document workspace" />
+      <p className="lineage-gap" role="status">The reviewed catalog is unavailable.</p>
+    </main>;
   }
   const record = metadata.value;
   const note = notes[edition];

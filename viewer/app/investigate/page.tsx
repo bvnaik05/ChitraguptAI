@@ -1,4 +1,5 @@
 import { readApi } from "../intake-api";
+import { WorkbenchHeading } from "../workbench-heading";
 
 type Investigation = {
   status: "supported" | "partial" | "clarification" | "evidence_gap" | "dependency_error";
@@ -62,16 +63,9 @@ export default async function Investigate({
 
   return (
     <main className="lineage-page">
-      <header>
-        <p className="eyebrow">ChitraguptAI / Public policy corpus</p>
-        <h1>Investigate a policy change</h1>
+      <WorkbenchHeading section="Public policy corpus" title="Investigate a policy change">
         <p>Trace a reviewed Regulation 3 proviso to the wording it replaced, or look up the 2020 notification.</p>
-        <nav className="lineage-links" aria-label="Policy tools">
-          <a href="/">Intake review</a>
-          <a href="/ask">Ask the 2020 regulation</a>
-          <a href="/lineage">Regulation 3 lineage</a>
-        </nav>
-      </header>
+      </WorkbenchHeading>
       <form className="policy-question" action="/investigate">
         <label htmlFor="question">Question</label>
         <div>
@@ -82,14 +76,12 @@ export default async function Investigate({
       </form>
       {question.length > 240 && <p role="alert">Enter a question with 240 characters or fewer.</p>}
       {(!result || result.status === "clarification") && (
-        <ul aria-label="Example questions">
+        <ul className="example-questions" aria-label="Example questions">
           {examples.map((example) => <li key={example}>
             <a href={`/investigate?q=${encodeURIComponent(example)}`}>{example}</a>
           </li>)}
         </ul>
       )}
-      <input id="compact-investigation" className="density" type="checkbox" />
-      <label htmlFor="compact-investigation" className="density-label">Compact spacing</label>
       {result && (
         <div className="workspace">
           <section aria-labelledby="investigation-result">

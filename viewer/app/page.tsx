@@ -1,108 +1,81 @@
-import { readApi } from "./intake-api";
+import Image from "next/image";
+import Link from "next/link";
+import { ArrowDown, ArrowRight, ArrowUpRight, Files, GitBranch, Search } from "lucide-react";
+import { redirect } from "next/navigation";
+import policyIllustration from "./policy-notebook.webp";
 
-type Artifact = {
-  edition_id: string;
-  issuer: string;
-  notification_date: string;
-  sha256: string;
-  source_url: string;
-};
+const tools = [
+  {
+    title: "Find the source",
+    description: "Browse reviewed UGC editions and search the original regulation for a passage.",
+    href: "/documents",
+    action: "Browse documents",
+    icon: Files,
+  },
+  {
+    title: "Trace a change",
+    description: "See which wording applied in an academic year and follow it back to the amendment.",
+    href: "/lineage",
+    action: "Explore lineage",
+    icon: GitBranch,
+  },
+  {
+    title: "Follow the evidence",
+    description: "Ask what a change replaced and see the source passages behind the result.",
+    href: "/investigate",
+    action: "Start an investigation",
+    icon: Search,
+  },
+];
 
-type Run = {
-  id: string;
-  method: "native" | "layout";
-  status: "ready" | "needs_ocr" | "partial" | "failed";
-  parser_version: string;
-  decision: "accepted" | "rejected" | null;
-  evidence: { value: string; page: number } | null;
-  evidence_error?: string;
-};
-
-const labels = {
-  ready: "Ready",
-  needs_ocr: "Needs OCR",
-  partial: "Partial result",
-  failed: "Failed",
-};
-
-export default async function Intake({
-  searchParams,
-}: {
-  searchParams: Promise<{ version?: string; page?: string }>;
+export default async function Home({ searchParams }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const query = await searchParams;
-  let artifacts: Artifact[];
-  let selected: Artifact | undefined;
-  let runs: Run[] = [];
-  try {
-    artifacts = await readApi<Artifact[]>("/artifacts");
-    selected = query.version
-      ? artifacts.find((artifact) => artifact.sha256 === query.version)
-      : artifacts[0];
-    if (selected) {
-      runs = await readApi<Run[]>("/artifacts/" + selected.sha256 + "/extractions");
+  // Existing citation bookmarks use the home route with a version or PDF page.
+  if (query.version !== undefined || query.page !== undefined) {
+    const intake = new URLSearchParams();
+    for (const key of ["version", "page"]) {
+      const value = query[key];
+      if (typeof value === "string") intake.set(key, value);
     }
-  } catch {
-    return <main><h1>Intake review</h1><p>The intake API is unavailable. Reload to retry.</p></main>;
+    redirect(`/intake?${intake}#source`);
   }
 
-  if (!selected) {
-    return <main><h1>Intake review</h1><p>No matching source version is registered.</p><a href="/">View latest version</a></main>;
-  }
-
-  const checksum = selected.sha256;
-  const page = query.page && /^[1-9][0-9]{0,2}$/.test(query.page) && Number(query.page) <= 150
-    ? Number(query.page)
-    : runs.find((run) => run.evidence)?.evidence?.page ?? 1;
-
-  return (
-    <main>
-      <header>
-        <p className="eyebrow">ChitraguptAI / Public policy corpus</p>
-        <h1>Intake review</h1>
-        <p>{selected.issuer} · {selected.notification_date}</p>
-        <nav className="lineage-links" aria-label="Policy tools">
-          <a href="/documents">Document catalog</a>
-          <a href="/ask">Ask about the 2020 regulation</a>
-          <a href="/lineage">Regulation 3 lineage</a>
-          <a href="/investigate">Investigate a policy change</a>
-        </nav>
-      </header>
-      <input id="compact" className="density" type="checkbox" />
-      <label htmlFor="compact" className="density-label">Compact spacing</label>
-      <div className="workspace">
-        <section aria-labelledby="catalog">
-          <h2 id="catalog">Source version</h2>
-          <p>{selected.edition_id}</p>
-          <p className="checksum">{checksum}</p>
-          <a href={selected.source_url}>Official publication</a>
-          <h2>Extraction runs</h2>
-          {runs.length === 0 && <p>No extraction runs yet.</p>}
-          <ul className="runs">
-            {runs.map((run) => (
-              <li key={run.id}>
-                <h3>{run.method === "native" ? "Native text" : "OCR and layout"} <span>{labels[run.status]}</span></h3>
-                <p className="secondary">{run.parser_version}</p>
-                {run.evidence_error && <p>{run.evidence_error}</p>}
-                <p>{run.decision ?? "Awaiting review"}</p>
-                {run.evidence && (
-                  <>
-                    <p className="secondary">Proposed notification number</p>
-                    <a href={`/?version=${checksum}&page=${run.evidence.page}#source`}>{run.evidence.value} · PDF page {run.evidence.page}</a>
-                    <p className="checksum">Run {run.id}</p>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section id="source" aria-labelledby="page-title">
-          <h2 id="page-title">PDF page {page}</h2>
-          {/* The source page is rendered by the intake API. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/source/${checksum}/page?page=${page}`} alt={`Original PDF page ${page}`} />
-        </section>
+  return <main className="home">
+    <section className="home-hero" aria-labelledby="hero-title">
+      <div className="hero-copy">
+        <p className="hero-kicker">Higher-education policy</p>
+        <h1 id="hero-title">Follow the<br /> fine print<span>.</span></h1>
+        <p>Find the rule that applies, see what changed, and go straight to the original source.</p>
+        <div className="hero-actions">
+          <Link className="button button-yellow" href="/ask">Ask a policy question <ArrowRight size={19} aria-hidden="true" /></Link>
+          <a className="button hero-scroll" href="#policy-tools">Explore the tools <ArrowDown size={17} aria-hidden="true" /></a>
+        </div>
       </div>
-    </main>
-  );
+      <div className="hero-illustration">
+        <Image src={policyIllustration} alt="" preload sizes="(max-width: 720px) 85vw, 500px" />
+      </div>
+    </section>
+    <section className="home-tools" id="policy-tools" aria-labelledby="tools-title">
+      <h2 id="tools-title">What are you looking for?</h2>
+      <div className="tool-grid">
+        {tools.map(({ title, description, href, action, icon: Icon }) => (
+          <article className="tool-card" key={href}>
+            <span className="tool-icon"><Icon size={26} aria-hidden="true" /></span>
+            <h3>{title}</h3>
+            <p>{description}</p>
+            <Link href={href}>{action} <ArrowUpRight size={17} aria-hidden="true" /></Link>
+          </article>
+        ))}
+      </div>
+    </section>
+    <section className="home-case" aria-labelledby="case-title">
+      <div>
+        <h2 id="case-title">What changed in Regulation 3?</h2>
+        <p>Compare how the reviewed UGC provisions applied across academic years.</p>
+      </div>
+      <Link className="button button-yellow" href="/compare">Compare provisions <ArrowRight size={19} aria-hidden="true" /></Link>
+    </section>
+  </main>;
 }

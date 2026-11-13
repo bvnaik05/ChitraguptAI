@@ -1,7 +1,9 @@
+import { WorkbenchHeading } from "../workbench-heading";
+
 export default function Loading() {
   return (
     <main aria-busy="true">
-      <h1>Investigate a policy change</h1>
+      <WorkbenchHeading section="Public policy corpus" title="Investigate a policy change" />
       <p role="status">Checking the reviewed sources.</p>
     </main>
   );

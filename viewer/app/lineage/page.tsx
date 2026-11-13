@@ -1,4 +1,5 @@
 import { readApi } from "../intake-api";
+import { WorkbenchHeading } from "../workbench-heading";
 
 type Provision = { id: string; label: string };
 type Source = {
@@ -55,16 +56,9 @@ export default async function Lineage({
 
   return (
     <main className="lineage-page">
-      <header>
-        <p className="eyebrow">ChitraguptAI / Public policy corpus</p>
-        <h1>Regulation 3 lineage</h1>
+      <WorkbenchHeading section="Public policy corpus" title="Regulation 3 lineage">
         <p>Find wording for an academic year, trace amendments, and see affected policies in the reviewed 2020–2024 corpus.</p>
-        <nav className="lineage-links" aria-label="Policy tools">
-          <a href="/">Intake review</a>
-          <a href="/ask">Ask the 2020 regulation</a>
-          <a href="/investigate">Investigate a policy change</a>
-        </nav>
-      </header>
+      </WorkbenchHeading>
       <form className="policy-question lineage-form" action="/lineage">
         <div>
           <label>Provision
@@ -79,8 +73,6 @@ export default async function Lineage({
         </div>
       </form>
 
-      <input id="compact-lineage" className="density" type="checkbox" />
-      <label htmlFor="compact-lineage" className="density-label">Compact spacing</label>
       <div className="workspace">
         <section aria-labelledby="applicability">
           <h2 id="applicability">{validYear ? `Academic year ${year}–${year + 1}` : "Academic year"}</h2>

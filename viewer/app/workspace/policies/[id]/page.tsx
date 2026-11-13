@@ -22,7 +22,10 @@ export default async function PolicyDetail({ params, searchParams }: {
   } catch (error) {
     if (error instanceof PolicyApiError && error.status === 401) redirect("/workspace");
     if (error instanceof PolicyApiError && error.status === 404) notFound();
-    return <main><h1>Policy workspace</h1><p>The workspace is unavailable.</p></main>;
+    return <main>
+      <WorkbenchHeading title="Policy workspace" />
+      <p className="lineage-gap" role="status">The workspace is unavailable.</p>
+    </main>;
   }
 
   return <main className="workbench">
