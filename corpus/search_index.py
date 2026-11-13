@@ -36,12 +36,12 @@ def keyword_search(query, limit, index=INDEX, *, checksums=None):
     }})
 
 
-def dense_search(query, limit, index=None):
+def dense_search(query, limit, index=None, *, checksums=None):
     if index is None:
         index, _ = dense_snapshot()
     vector, = embed_for_search([query], query=True)
     return _search(index, limit, {"script_score": {
-        "query": PUBLIC_FILTER,
+        "query": PUBLIC_FILTER if checksums is None else {"terms": {"sha256": checksums}},
         "script": {
             "lang": "knn",
             "source": "knn_score",
@@ -51,12 +51,15 @@ def dense_search(query, limit, index=None):
 
 
 @contextmanager
-def temporary_keyword_index(passages):
+def temporary_keyword_index(passages, *, dimension=None):
     index = f"chitragupt-benchmark-{uuid4().hex}"
+    fields = dict(MAPPING)
+    if dimension is not None:
+        fields["vector"] = {"type": "knn_vector", "dimension": dimension}
     try:
         created = opensearch(f"/{index}", "PUT", {
             "settings": INDEX_SETTINGS,
-            "mappings": {"dynamic": "strict", "properties": MAPPING},
+            "mappings": {"dynamic": "strict", "properties": fields},
         }, timeout=90)
         if created.get("acknowledged") is not True:
             raise OSError("Benchmark index creation was not acknowledged.")

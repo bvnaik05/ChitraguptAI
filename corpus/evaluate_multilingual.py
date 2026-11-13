@@ -3,18 +3,22 @@
 import argparse
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from importlib.metadata import version
 from itertools import batched
+from math import ceil
 from pathlib import Path
+from time import perf_counter
 
 from corpus.evaluate_expansion import FIXTURE, _load_questions, _metrics
+from corpus.evaluate_pilot import SEARCH_CONCURRENCY
 from corpus.evaluate_search import LIMIT, score
 from corpus.evidence import verified_passage
 from corpus.expansion_corpus import MANIFEST, load_pages, load_sources
 from corpus.ranked_search import CANDIDATES, RRF_K, fuse
 from corpus.search import PUBLIC_CHECKSUM
-from corpus.search_index import keyword_search, opensearch, page_passages, temporary_keyword_index
+from corpus.search_index import dense_search, keyword_search, opensearch, page_passages, temporary_keyword_index
 from corpus.search_models import embed_for_search, embedding_config
 
 
@@ -25,8 +29,8 @@ STAGES = ("bm25", "dense", "hybrid")
 def evaluate(baseline_path):
     import numpy as np
 
-    if not os.environ.get("CHITRAGUPT_E5_DIR"):
-        raise ValueError("Set CHITRAGUPT_E5_DIR to the pinned E5 model files.")
+    if not (os.environ.get("CHITRAGUPT_E5_DIR") or os.environ.get("CHITRAGUPT_E5_BASE_DIR")):
+        raise ValueError("Set CHITRAGUPT_E5_DIR or CHITRAGUPT_E5_BASE_DIR to the pinned model files.")
     baseline_bytes = baseline_path.read_bytes()
     baseline = json.loads(baseline_bytes)
     manifest, fixture, hindi = (path.read_bytes() for path in (MANIFEST, FIXTURE, HINDI_FIXTURE))
@@ -82,11 +86,11 @@ def evaluate(baseline_path):
         "pilot_scope": _measure(baseline["pilot_scope"], all_questions, indexed, hits, pages,
                                 pilot, query_vectors @ vectors[pilot].T),
         "expanded_scope": _measure(baseline["expanded_scope"], all_questions, indexed, hits, pages,
-                                   expanded, query_vectors @ vectors.T),
+                                   expanded, query_vectors @ vectors.T, serving_vectors=vectors),
     }
 
 
-def _measure(baseline, questions, indexed, hits, pages, positions, similarities):
+def _measure(baseline, questions, indexed, hits, pages, positions, similarities, *, serving_vectors=None):
     if len(positions) != baseline["passages"]:
         raise ValueError("Passage count differs from the Phase 9 baseline.")
     expected = {row["id"]: row for row in baseline["cases"]}
@@ -118,7 +122,7 @@ def _measure(baseline, questions, indexed, hits, pages, positions, similarities)
     if expected:
         raise ValueError("The benchmark omitted Phase 9 questions.")
     original = [row for row in rows if not row["fresh"]]
-    return {
+    report = {
         "passages": len(positions),
         "overall": _summary(original),
         "shared": _summary([row for row in original if row["shared"]]),
@@ -126,6 +130,49 @@ def _measure(baseline, questions, indexed, hits, pages, positions, similarities)
         "fresh_hindi": _summary([row for row in rows if row["fresh"]]),
         "cases": rows,
     }
+    if serving_vectors is not None:
+        report["serving"] = _measure_serving(questions, indexed, pages, checksums, serving_vectors)
+    return report
+
+
+def _measure_serving(questions, indexed, pages, checksums, vectors):
+    passages = [(key, {**hit, "vector": vector.tolist()})
+                for (key, hit), vector in zip(indexed, vectors, strict=True)]
+    with temporary_keyword_index(passages, dimension=vectors.shape[1]) as index:
+        return {stage: _time_stage(questions, stage, index, checksums, pages)
+                for stage in ("bm25", "hybrid")}
+
+
+def _time_stage(questions, stage, index, checksums, pages):
+    with (
+        ThreadPoolExecutor(max_workers=SEARCH_CONCURRENCY) as requests,
+        ThreadPoolExecutor(max_workers=SEARCH_CONCURRENCY) as vectors,
+    ):
+        def measure(question):
+            start = perf_counter()
+            hits = _served_hits(question["question"], stage, index, checksums, pages, vectors)
+            return perf_counter() - start, score(hits, question["evidence"])
+
+        list(requests.map(measure, questions[:SEARCH_CONCURRENCY]))
+        times, ranks = zip(*requests.map(measure, questions), strict=True)
+    return {
+        "concurrency": SEARCH_CONCURRENCY,
+        "requests": len(times),
+        "p95_seconds": round(sorted(times)[ceil(0.95 * len(times)) - 1], 4),
+        "ranks": dict(zip((q["id"] for q in questions), ranks, strict=True)),
+    }
+
+
+def _served_hits(query, stage, index, checksums, pages, worker):
+    dense = (worker.submit(dense_search, query, CANDIDATES, index, checksums=checksums)
+             if stage == "hybrid" else None)
+    keyword = keyword_search(query, CANDIDATES if dense else LIMIT, index, checksums=checksums)
+    vector_hits = dense.result() if dense else []
+    for hit in keyword + vector_hits:
+        if hit["sha256"] not in checksums:
+            raise ValueError("Search returned evidence outside the benchmark scope.")
+        verified_passage(hit, pages[hit["sha256"]], checksum=hit["sha256"])
+    return fuse(keyword, vector_hits, LIMIT) if dense else keyword
 
 
 def _top_dense(hits, scores):

@@ -8,8 +8,13 @@ from tokenizers import Tokenizer
 
 
 E5_MODEL = "multilingual-e5-small-vnni@614241f622f53c4eeff9890bdc4f31cfecc418b3"
+E5_BASE_MODEL = "multilingual-e5-base-vnni@ed97393e42a7c4d4fb3309b29b6c66ae9c241205"
 MINILM_MODEL = "mmarco-mminilmv2-vnni@1427fd652930e4ba29e8149678df786c240d8825"
 CHECKSUMS = {
+    E5_BASE_MODEL: (
+        "2523551878658b305550d8759443822dbfda9ed9c8012ef2c354ba2c5b9de503",
+        "3a56def25aa40facc030ea8b0b87f3688e4b3c39eb8b45d5702b3a1300fe2a20",
+    ),
     E5_MODEL: (
         "dd476dd0c2514e9b9be83aeb3853fac0763e0bdf4a71645407587d77c48a2d88",
         "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39",
@@ -21,8 +26,8 @@ CHECKSUMS = {
 }
 
 
-def vectors(directory, texts):
-    hidden, mask = _run(directory, E5_MODEL, texts)
+def vectors(directory, texts, *, model=E5_MODEL):
+    hidden, mask = _run(directory, model, texts)
     pooled = (hidden * mask[:, :, None]).sum(axis=1) / mask.sum(axis=1, keepdims=True)
     return (pooled / np.linalg.norm(pooled, axis=1, keepdims=True)).tolist()
 

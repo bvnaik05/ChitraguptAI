@@ -11,6 +11,10 @@ QUERY_INSTRUCTION = "Instruct: Retrieve passages from Indian higher education po
 
 
 def embedding_config():
+    if os.environ.get("CHITRAGUPT_E5_BASE_DIR"):
+        from corpus.onnx_search import E5_BASE_MODEL
+
+        return E5_BASE_MODEL, 768
     if os.environ.get("CHITRAGUPT_E5_DIR"):
         from corpus.onnx_search import E5_MODEL
 
@@ -21,12 +25,13 @@ def embedding_config():
 def embed_for_search(texts, *, query=False):
     if query:
         texts = [expand_query(text) for text in texts]
-    directory = os.environ.get("CHITRAGUPT_E5_DIR")
+    directory = os.environ.get("CHITRAGUPT_E5_BASE_DIR") or os.environ.get("CHITRAGUPT_E5_DIR")
     if directory:
         from corpus.onnx_search import vectors
 
         prefix = "query: " if query else "passage: "
-        return vectors(directory, [prefix + text for text in texts])
+        model, _ = embedding_config()
+        return vectors(directory, [prefix + text for text in texts], model=model)
     if query:
         return embed([QUERY_INSTRUCTION + text for text in texts])
     return embed(texts, timeout=240)
