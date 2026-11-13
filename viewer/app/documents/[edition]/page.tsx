@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { EvidenceQuote } from "../../evidence-quote";
 import { PolicyApiError, readApi } from "../../intake-api";
 import { WorkbenchHeading } from "../../workbench-heading";
 import { notes, type DocumentMetadata } from "../catalog";
@@ -70,7 +71,7 @@ export default async function Document({ params }: { params: Promise<{ edition: 
               <a href={record.snapshot_url + (change.evidence.page ? `#page=${change.evidence.page}` : "")}>
                 {change.evidence.locator}
               </a>
-              <blockquote>{change.evidence.quote}</blockquote>
+              <EvidenceQuote quote={change.evidence.quote} disclosure="Read source wording" />
             </li>)}
           </ul>
         </>}

@@ -1,5 +1,7 @@
 import { readApi } from "../intake-api";
+import { EvidenceQuote } from "../evidence-quote";
 import { WorkbenchHeading } from "../workbench-heading";
+import { ruleChanges } from "./rule-changes";
 
 type Provision = { id: string; label: string };
 type Scope = { provision_id: string; academic_year: number };
@@ -9,7 +11,7 @@ type Side = {
     detail: string;
     gaps: string[];
     citation: {
-      id: string; quote: string; locator: string; source_path: string; first_year: number; end_year: number | null;
+      id: string; revision_id: string; quote: string; locator: string; source_path: string; first_year: number; end_year: number | null;
     } | null;
   };
 };
@@ -59,6 +61,12 @@ export default async function Compare({ searchParams }: { searchParams: Promise<
     }
   }
 
+  const leftCitation = comparison?.left.evidence.citation;
+  const rightCitation = comparison?.right.evidence.citation;
+  const changes = comparison?.disposition === "succession" && leftCitation && rightCitation
+    ? ruleChanges(comparison.left.scope.provision_id, leftCitation, rightCitation)
+    : null;
+
   return <main className="workbench">
     <WorkbenchHeading section="Reviewed public provisions" title="Compare provisions">
       <p>Read the wording and source for two provisions or academic sessions.</p>
@@ -85,6 +93,9 @@ export default async function Compare({ searchParams }: { searchParams: Promise<
       {error && <p className="lineage-gap" role="status">{error}</p>}
       {comparison && <section aria-labelledby="comparison-result">
         <h2 id="comparison-result">{outcomes[comparison.disposition]}</h2>
+        {changes && <p className="comparison-note"><mark>Rule change</mark> The highlighted passages show when the requirements apply and what happens afterward.</p>}
+        {comparison.disposition === "succession" && !changes &&
+          <p className="comparison-note">Read both sources to identify changes in the rule.</p>}
         <div className="comparison-result">
           {sides.map((side) => {
             const { scope, evidence } = comparison[side];
@@ -92,11 +103,11 @@ export default async function Compare({ searchParams }: { searchParams: Promise<
             const title = provisions.find(({ id }) => id === scope.provision_id)?.label ?? scope.provision_id;
             return <article key={side}>
               <h3>{title} · {scope.academic_year}–{scope.academic_year + 1}</h3>
-              <p>{evidence.detail}</p>
+              {!citation && <p>{evidence.detail}</p>}
               {citation && <>
                 <p className="secondary">Starts in {citation.first_year}
                   {citation.end_year !== null && ` · Ends before ${citation.end_year}`}</p>
-                <blockquote>{citation.quote}</blockquote>
+                <EvidenceQuote quote={citation.quote.replace(/[\ufffe\uffff]/g, "-")} ruleChange={changes?.[side]} />
                 <a href={citation.source_path}>{citation.locator}</a>
               </>}
               {evidence.gaps.length > 0 && <ul>{evidence.gaps.map((gap) => <li key={gap}>{gap}</li>)}</ul>}

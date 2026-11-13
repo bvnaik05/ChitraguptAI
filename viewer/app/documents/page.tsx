@@ -1,4 +1,5 @@
 import { readApi } from "../intake-api";
+import { EvidenceQuote } from "../evidence-quote";
 import { WorkbenchHeading } from "../workbench-heading";
 import { notes, type DocumentMetadata } from "./catalog";
 
@@ -36,7 +37,7 @@ export default async function Documents({ searchParams }: {
           search.value.length ? <ol className="runs">
             {search.value.map((hit) => <li key={hit.id}>
               <a href={hit.page_url.replace(/^\/artifacts\//, "/source/")}>PDF page {hit.page}</a>
-              <blockquote>{hit.text}</blockquote>
+              <EvidenceQuote quote={hit.text} />
             </li>)}
           </ol> : <p>No matching public passages.</p>
         )}

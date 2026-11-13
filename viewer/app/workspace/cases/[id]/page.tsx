@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { EvidenceQuote } from "../../../evidence-quote";
 import { PolicyApiError } from "../../../intake-api";
 import { WorkbenchHeading } from "../../../workbench-heading";
 import { workspaceApi } from "../../session";
@@ -50,7 +51,7 @@ export default async function CaseDetail({ params, searchParams }: {
         <ul className="runs">
           {citations.map((citation, index) => <li key={index}>
             <h3>{citation.locator}</h3>
-            <blockquote>{citation.quote}</blockquote>
+            <EvidenceQuote quote={citation.quote} />
             {/^\/lineage\/sources\/[a-z0-9-]+\/[0-9a-f]{64}(#page=[1-9]\d*)?$/.test(citation.source_path)
               && <a href={citation.source_path}>Open the pinned source</a>}
           </li>)}

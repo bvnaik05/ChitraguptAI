@@ -1,4 +1,5 @@
 import { readApi } from "../intake-api";
+import { EvidenceQuote } from "../evidence-quote";
 import { WorkbenchHeading } from "../workbench-heading";
 
 type Provision = { id: string; label: string };
@@ -73,14 +74,16 @@ export default async function Lineage({
         </div>
       </form>
 
-      <div className="workspace">
+      <div className="workspace lineage-results">
         <section aria-labelledby="applicability">
-          <h2 id="applicability">{validYear ? `Academic year ${year}–${year + 1}` : "Academic year"}</h2>
+          <h2 id="applicability">Applicable wording</h2>
+          {validYear && <p className="lineage-year">Academic year {year}–{year + 1}</p>}
           {!validYear && <p role="alert">Enter a starting year between 2020 and 2100.</p>}
           {validYear && !history && <p role="alert">The reviewed lineage catalog is unavailable.</p>}
           {history?.applicable && <>
             <h3>{history.provision}</h3>
-            <RevisionEvidence revision={history.applicable} />
+            <EvidenceQuote quote={history.applicable.evidence.quote.replace(/[\ufffe\uffff]/g, "-")} />
+            <EvidenceLink source={history.applicable.source} evidence={history.applicable.evidence} />
           </>}
           {history && <Gaps gaps={history.gaps} />}
           {!!history?.reviewed_sources.length && (
@@ -105,11 +108,16 @@ export default async function Lineage({
             {history.revisions.map((revision) => {
               const prior = history.amendments.find(({ from }) => from === revision.id)?.to;
               const predecessor = history.revisions.find(({ id }) => id === prior);
+              const applies = history.applicable?.id === revision.id;
+              const session = `${revision.first_year}–${revision.first_year + 1}`;
               return (
                 <li key={revision.id}>
-                  <h3>Wording from {revision.first_year}–{revision.first_year + 1}</h3>
+                  <h3>{session}{applies && <span>Applies to selected year</span>}</h3>
                   {predecessor && <p className="secondary">Replaces the {predecessor.first_year} wording</p>}
-                  <RevisionEvidence revision={revision} />
+                  <EvidenceLink source={revision.source} evidence={revision.evidence} />
+                  {applies ? <a href="#applicability">Jump to applicable wording</a> :
+                    <EvidenceQuote quote={revision.evidence.quote.replace(/[\ufffe\uffff]/g, "-")}
+                      disclosure={`Read ${session} wording`} />}
                 </li>
               );
             })}
@@ -117,7 +125,7 @@ export default async function Lineage({
         </section>
       </div>
 
-      <section aria-labelledby="impact">
+      <section className="lineage-impact" aria-labelledby="impact">
         <h2 id="impact">2024 amendment impact</h2>
         {!impact && <p role="alert">The impact lookup is unavailable.</p>}
         {impact && <Gaps gaps={impact.gaps} />}
@@ -129,7 +137,7 @@ export default async function Lineage({
               {change.dependents.map((policy) => (
                 <div key={policy.policy_id}>
                   <p>{policy.policy} <span className="secondary">(synthetic)</span></p>
-                  <blockquote>{policy.evidence}</blockquote>
+                  <EvidenceQuote quote={policy.evidence} />
                 </div>
               ))}
             </li>
@@ -138,14 +146,6 @@ export default async function Lineage({
       </section>
     </main>
   );
-}
-
-function RevisionEvidence({ revision }: { revision: Revision }) {
-  const { source, evidence } = revision;
-  return <>
-    <blockquote>{evidence.quote.replaceAll("\uffff", "-")}</blockquote>
-    <EvidenceLink source={source} evidence={evidence} />
-  </>;
 }
 
 function EvidenceLink({ source, evidence }: { source: Source; evidence: Evidence }) {

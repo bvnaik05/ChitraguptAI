@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, BookOpen, Menu, SlidersHorizontal } from "lucide-react";
+import { ArrowUpRight, BookOpen, Menu } from "lucide-react";
 
 const links = [
   { href: "/ask", label: "Ask" },
@@ -17,7 +17,7 @@ export function AppNavigation() {
   const pathname = usePathname();
   const inWorkspace = pathname.startsWith("/workspace");
 
-  return <>
+  return (
     <header className="app-header">
       <div className="nav-inner">
         <Link className="brand" href="/" aria-current={pathname === "/" ? "page" : undefined}>
@@ -40,13 +40,7 @@ export function AppNavigation() {
         </details>
       </div>
     </header>
-    {pathname !== "/" && <details className="view-options">
-      <summary className="button button-outline">
-        <SlidersHorizontal size={16} aria-hidden="true" /> View
-      </summary>
-      <label><input id="compact-view" type="checkbox" /> Compact spacing</label>
-    </details>}
-  </>;
+  );
 }
 
 function ToolLinks({ pathname }: { pathname: string }) {

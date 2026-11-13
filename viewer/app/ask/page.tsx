@@ -1,4 +1,5 @@
 import { readApi } from "../intake-api";
+import { EvidenceQuote } from "../evidence-quote";
 import { WorkbenchHeading } from "../workbench-heading";
 
 type Answer = {
@@ -58,7 +59,7 @@ export default async function Ask({
             {first && <ol className="runs">
               {answer.citations.map((citation) => (
                 <li key={citation.id}>
-                  <blockquote>{citation.quote}</blockquote>
+                  <EvidenceQuote quote={citation.quote} />
                   <a href={`/intake?version=${citation.sha256}&page=${citation.page}#source`}>
                     Open PDF page {citation.page}
                   </a>

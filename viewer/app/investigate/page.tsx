@@ -1,4 +1,5 @@
 import { readApi } from "../intake-api";
+import { EvidenceQuote } from "../evidence-quote";
 import { WorkbenchHeading } from "../workbench-heading";
 
 type Investigation = {
@@ -109,7 +110,7 @@ export default async function Investigate({
               {result.citations.map((citation) => (
                 <li key={citation.id}>
                   {citation.first_year != null && <h3>Wording from {citation.first_year}</h3>}
-                  <blockquote>{citation.quote.replaceAll("\uffff", "-")}</blockquote>
+                  <EvidenceQuote quote={citation.quote.replaceAll("\uffff", "-")} />
                   <a href={citation.source_path.replace(/^\/artifacts\//, "/source/")}>{citation.locator}</a>
                 </li>
               ))}

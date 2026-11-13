@@ -21,7 +21,6 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 body, h1, h2, h3, p { margin: 0; }
-body:has(#compact-view:checked) { --row-space: 8px; }
 main {
   width: min(100%, calc(var(--content-width) + 2 * var(--gutter)));
   margin-inline: auto;
@@ -96,8 +95,8 @@ button, input, select, textarea { font: inherit; }
 :is(.desktop-nav, .mobile-nav nav) a:is(:hover, [aria-current]),
 .workspace-link[aria-current] { background: var(--lavender); color: var(--purple); }
 .mobile-nav { display: none; }
-.mobile-nav summary, .view-options summary { list-style: none; }
-.mobile-nav summary::-webkit-details-marker, .view-options summary::-webkit-details-marker { display: none; }
+.mobile-nav summary { list-style: none; }
+.mobile-nav summary::-webkit-details-marker { display: none; }
 
 .button, .policy-question button {
   display: inline-flex;
@@ -117,20 +116,6 @@ button, input, select, textarea { font: inherit; }
 }
 .button-outline { background: var(--white); color: var(--ink); border-color: var(--field-border); }
 .button-outline:hover { background: var(--lavender); }
-.view-options { position: fixed; z-index: 3; inset: auto 16px 16px auto; }
-.view-options summary { margin-inline-start: auto; display: flex; width: max-content; }
-.view-options label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  margin-top: 6px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--white);
-  cursor: pointer;
-}
-.view-options input { accent-color: var(--violet); }
 .workbench-heading {
   display: grid;
   gap: 10px;
@@ -195,7 +180,7 @@ button, input, select, textarea { font: inherit; }
   background: var(--white);
 }
 .policy-question label { font-size: 14px; font-weight: 700; }
-.policy-question div { display: flex; flex-wrap: wrap; gap: 8px; }
+.policy-question div { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .policy-question :is(input, select, textarea) {
   min-height: 42px;
   padding: 8px 12px;
@@ -209,17 +194,44 @@ button, input, select, textarea { font: inherit; }
 .policy-question button { background: var(--purple); color: white; }
 .policy-question button:hover { background: var(--violet); }
 .policy-question button:disabled { opacity: .65; cursor: default; }
+.workspace-access { display: grid; gap: 18px; max-width: 560px; }
+.workspace-access-intro { display: grid; gap: 8px; }
+.workspace-access-intro svg { color: var(--violet); }
+.workspace-access h1 { font-size: clamp(34px, 5vw, 46px); }
+.workspace-access .policy-question { margin: 0; }
+.workspace-access .policy-question button { margin-top: 6px; }
+.workspace-access > a { justify-self: start; font-weight: 650; }
+.workspace-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .workspace .policy-question, .inline-action { padding: 0; margin: 0; border: 0; }
 .inline-action div { align-items: center; justify-content: space-between; }
 .discussion-comment { white-space: pre-wrap; }
 .comparison-fields { min-width: 0; margin: 0; padding: 4px 0 8px; border: 0; }
 .comparison-fields legend { padding: 0; color: var(--violet); font-weight: 700; }
-blockquote { margin: 0; padding-inline-start: 12px; border-inline-start: 3px solid #b199db; }
+blockquote {
+  max-inline-size: 68ch;
+  margin: 0;
+  padding: 12px 16px;
+  border-inline-start: 3px solid #b199db;
+  border-radius: 0 8px 8px 0;
+  background: #f7f3fc;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+blockquote > span { display: block; }
+blockquote > .amendment-introduction { margin-block-end: 10px; color: var(--muted); font-size: 14px; }
+.comparison-note mark, blockquote mark { background: var(--yellow); color: var(--ink); }
+.comparison-note mark { padding: 2px 6px; border-radius: 4px; font-weight: 720; }
+.passage-disclosure summary { width: fit-content; color: var(--violet); cursor: pointer; font-weight: 650; }
+.passage-disclosure[open] summary { margin-bottom: 8px; }
 .lineage-form div { align-items: end; }
-.lineage-form label { display: grid; gap: 4px; max-width: 100%; }
-.lineage-form select { max-width: 100%; }
+.lineage-form label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; max-width: 100%; }
+.lineage-form select { min-width: 0; max-width: 100%; }
 .lineage-form input[type="number"] { width: 10rem; }
 .lineage-page details { padding-block: 8px; }
+.lineage-page .passage-disclosure { padding-block: 4px; }
+.lineage-results { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+.lineage-year { color: var(--violet); font-weight: 720; }
+.lineage-impact { display: grid; gap: 10px; margin-top: 28px; }
 .workspace summary { cursor: pointer; font-weight: 650; }
 .lineage-gap, main > [role="alert"] {
   padding: 10px 14px;
@@ -264,7 +276,7 @@ ul.lineage-gap { padding-inline-start: 32px; }
 }
 @media (max-width: 720px) {
   .nav-inner { min-height: 64px; }
-  .workspace, .comparison-result { grid-template-columns: 1fr; }
+  .workspace, .comparison-result { grid-template-columns: minmax(0, 1fr); }
   .policy-question:not(.lineage-form, .inline-action) div > button { flex: 1 1 auto; }
 }
 @media (prefers-reduced-motion: reduce) {
