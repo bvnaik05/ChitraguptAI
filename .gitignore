@@ -1,6 +1,7 @@
-# Keep all Markdown and local project notes out of Git.
+# Keep private Markdown out of Git and publish the root README.
 *.[mM][dD]
 *.[mM][aA][rR][kK][dD][oO][wW][nN]
+!/README.md
 
 # Keep credentials and local settings out of Git.
 .env
